@@ -9,10 +9,23 @@ function createTwitterClient() {
   });
 }
 
-async function postTweet(text) {
+async function postTweet(text, mediaIds) {
   const client = createTwitterClient();
   const rwClient = client.readWrite;
+
+  if (Array.isArray(mediaIds) && mediaIds.length) {
+    return await rwClient.v2.tweet({ text, media: { media_ids: mediaIds } });
+  }
+
   return await rwClient.v2.tweet(text);
 }
 
-module.exports = { createTwitterClient, postTweet };
+async function uploadImage(buffer, mimeType) {
+  const client = createTwitterClient();
+  const rwClient = client.readWrite;
+
+  const type = mimeType === "image/png" ? "png" : mimeType === "image/webp" ? "webp" : "jpg";
+  return await rwClient.v1.uploadMedia(buffer, { type });
+}
+
+module.exports = { createTwitterClient, postTweet, uploadImage };

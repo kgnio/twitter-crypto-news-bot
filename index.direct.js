@@ -2,21 +2,23 @@ require("dotenv").config();
 const crypto = require("crypto");
 const { fetchCryptoNews } = require("./newsService");
 const { buildDirectTweetFromArticle } = require("./utils");
-const { postTweet } = require("./twitterClient");
+const { postTweet, uploadImage } = require("./twitterClient");
+const { downloadImageBuffer } = require("./mediaService");
 const { hasTweetedUrl, hasTweetedHash, markTweeted } = require("./tweetCache");
 
 function hashText(text) {
-  return crypto
-    .createHash("sha256")
-    .update(text || "", "utf8")
-    .digest("hex");
+  return crypto.createHash("sha256").update(text || "", "utf8").digest("hex");
+}
+
+function pickImageUrl(article) {
+  return article?.urlToImage || null;
 }
 
 async function main() {
   try {
     console.log("Bot started (direct mode).");
 
-    const articles = await fetchCryptoNews(15);
+    const articles = await fetchCryptoNews(25);
     if (!articles.length) {
       console.log("No articles found.");
       return;
@@ -28,6 +30,9 @@ async function main() {
       if (!a?.title || !a?.url) continue;
       if (hasTweetedUrl(a.url)) continue;
 
+      const imageUrl = pickImageUrl(a);
+      if (!imageUrl) continue;
+
       const tweetText = buildDirectTweetFromArticle(a);
       const h = hashText(tweetText);
 
@@ -36,17 +41,25 @@ async function main() {
         continue;
       }
 
-      picked = { article: a, tweetText, hash: h };
+      picked = { article: a, tweetText, hash: h, imageUrl };
       break;
     }
 
     if (!picked) {
-      console.log("No new content found to tweet (all duplicates).");
+      console.log("No new content found to tweet (with image).");
       return;
     }
 
+    const { buffer, mimeType } = await downloadImageBuffer(picked.imageUrl);
+    if (!mimeType) {
+      console.log("Skipped: unsupported image type.");
+      return;
+    }
+
+    const mediaId = await uploadImage(buffer, mimeType);
+
     console.log("Posting tweet:\n", picked.tweetText);
-    const res = await postTweet(picked.tweetText);
+    const res = await postTweet(picked.tweetText, [mediaId]);
     console.log("Tweet posted. ID:", res?.data?.id);
 
     markTweeted({ url: picked.article.url, hash: picked.hash });
