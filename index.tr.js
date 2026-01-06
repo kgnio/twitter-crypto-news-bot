@@ -1,67 +1,121 @@
 require("dotenv").config();
 const crypto = require("crypto");
 const { fetchCryptoNews } = require("./newsService");
-const { buildTurkishTweetFromArticle } = require("./utils");
-const { postTweet } = require("./twitterClient");
+const { buildTurkishThreadFromArticle } = require("./utils");
+const { postThread, uploadImage } = require("./twitterClient");
+const { downloadImageBuffer } = require("./mediaService");
 const { hasTweetedUrl, hasTweetedHash, markTweeted } = require("./tweetCache");
 
 function hashText(text) {
-  return crypto
-    .createHash("sha256")
-    .update(text || "", "utf8")
-    .digest("hex");
+  return crypto.createHash("sha256").update(text || "", "utf8").digest("hex");
+}
+
+function pickImageUrl(article) {
+  return article?.urlToImage || null;
+}
+
+function getXErrorStatus(err) {
+  return err?.data?.status || err?.code || err?.response?.status || null;
+}
+
+function logError(err) {
+  const isAxios = !!err?.isAxiosError;
+  console.error("Error:", {
+    message: err?.message,
+    isAxiosError: isAxios,
+    status: err?.response?.status,
+    url: err?.config?.url,
+    method: err?.config?.method,
+    data: err?.data,
+    title: err?.data?.title,
+    detail: err?.data?.detail,
+    rateLimit: err?.rateLimit,
+  });
+}
+
+function isXRateLimit(err) {
+  const s = getXErrorStatus(err);
+  const remaining = err?.rateLimit?.day?.remaining ?? err?.rateLimit?.userDay?.remaining;
+  return s === 429 || remaining === 0;
+}
+
+function isXDuplicate(err) {
+  const s = getXErrorStatus(err);
+  const detail = (err?.data?.detail || "").toLowerCase();
+  return s === 403 && detail.includes("duplicate");
 }
 
 async function main() {
   try {
     console.log("Bot started (TR mode).");
 
-    const articles = await fetchCryptoNews(15);
+    const articles = await fetchCryptoNews(30);
     if (!articles.length) {
       console.log("No articles found.");
       return;
     }
 
-    let picked = null;
-
     for (const a of articles) {
       if (!a?.title || !a?.url) continue;
       if (hasTweetedUrl(a.url)) continue;
 
-      const tweetText = buildTurkishTweetFromArticle(a);
-      const h = hashText(tweetText);
+      const imageUrl = pickImageUrl(a);
+      if (!imageUrl) continue;
+
+      const parts = buildTurkishThreadFromArticle(a);
+      const threadTextForHash = parts.join("\n\n");
+      const h = hashText(threadTextForHash);
 
       if (hasTweetedHash(h)) {
         markTweeted({ url: a.url, hash: h });
         continue;
       }
 
-      picked = { article: a, tweetText, hash: h };
-      break;
+      let mediaId;
+      try {
+        const { buffer, mimeType } = await downloadImageBuffer(imageUrl);
+        if (!mimeType) {
+          console.log("Skipped: unsupported image type:", imageUrl);
+          continue;
+        }
+        mediaId = await uploadImage(buffer, mimeType);
+      } catch (imgErr) {
+        console.log("Skipped: image download/upload failed.");
+        logError(imgErr);
+        continue;
+      }
+
+      try {
+        console.log("Posting thread:\n", threadTextForHash);
+        const res = await postThread(parts, [mediaId]);
+        console.log("Thread posted. First tweet ID:", res?.data?.id);
+
+        markTweeted({ url: a.url, hash: h });
+        console.log("Done.");
+        return;
+      } catch (postErr) {
+        if (isXRateLimit(postErr)) {
+          console.log("Stopped: rate limit reached for today.");
+          logError(postErr);
+          return;
+        }
+
+        if (isXDuplicate(postErr)) {
+          console.log("Skipped: duplicate content blocked by X.");
+          markTweeted({ url: a.url, hash: h });
+          logError(postErr);
+          continue;
+        }
+
+        console.log("Stopped: posting failed.");
+        logError(postErr);
+        return;
+      }
     }
 
-    if (!picked) {
-      console.log("No new content found to tweet (all duplicates).");
-      return;
-    }
-
-    console.log("Posting tweet:\n", picked.tweetText);
-    const res = await postTweet(picked.tweetText);
-    console.log("Tweet posted. ID:", res?.data?.id);
-
-    markTweeted({ url: picked.article.url, hash: picked.hash });
-
-    console.log("Done.");
+    console.log("No new content found to tweet (with downloadable image).");
   } catch (err) {
-    console.error("Error:", {
-      message: err?.message,
-      code: err?.code,
-      data: err?.data,
-      title: err?.data?.title,
-      detail: err?.data?.detail,
-      type: err?.data?.type,
-      rateLimit: err?.rateLimit,
-    });
+    logError(err);
     process.exitCode = 1;
   }
 }
