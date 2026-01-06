@@ -1,0 +1,26 @@
+{
+  "name": "twitter-crypto-news-bot",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "tweet:direct": "node index.direct.js",
+    "tweet:tr": "node index.tr.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kgnio/twitter-crypto-news-bot.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/kgnio/twitter-crypto-news-bot/issues"
+  },
+  "homepage": "https://github.com/kgnio/twitter-crypto-news-bot#readme",
+  "description": "",
+  "dependencies": {
+    "axios": "^1.13.2",
+    "dotenv": "^17.2.3",
+    "twitter-api-v2": "^1.28.0"
+  }
+}
