@@ -66,11 +66,13 @@ async function main() {
       console.log("Preview mode: ON (no tweets will be posted).");
     }
 
-    const articles = await fetchCryptoNews(30);
+    const articles = await fetchCryptoNews(90);
     if (!articles.length) {
       console.log("No articles found.");
       return;
     }
+
+    const badImageUrls = new Set();
 
     for (const a of articles) {
       if (!a?.title || !a?.url) continue;
@@ -78,6 +80,7 @@ async function main() {
 
       const imageUrl = pickImageUrl(a);
       if (!imageUrl) continue;
+      if (badImageUrls.has(imageUrl)) continue;
 
       const parts = buildDirectThreadFromArticle(a);
       const threadTextForHash = parts.join("\n\n");
@@ -107,6 +110,12 @@ async function main() {
             );
           }
         } catch (imgErr) {
+          const status = imgErr?.response?.status;
+
+          if (status === 404 || status === 403) {
+            badImageUrls.add(imageUrl);
+          }
+
           console.log("Skipped: image download/upload failed.");
           logError(imgErr);
           continue;
