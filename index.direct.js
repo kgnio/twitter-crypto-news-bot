@@ -6,8 +6,20 @@ const { postThread, uploadImage } = require("./twitterClient");
 const { downloadImageBuffer } = require("./mediaService");
 const { hasTweetedUrl, hasTweetedHash, markTweeted } = require("./tweetCache");
 
+const PREVIEW_ONLY =
+  process.argv.includes("--dry-run") ||
+  process.argv.includes("--preview") ||
+  process.env.PREVIEW_ONLY === "1";
+
+const PREVIEW_CHECK_IMAGE =
+  process.argv.includes("--check-image") ||
+  process.env.PREVIEW_CHECK_IMAGE === "1";
+
 function hashText(text) {
-  return crypto.createHash("sha256").update(text || "", "utf8").digest("hex");
+  return crypto
+    .createHash("sha256")
+    .update(text || "", "utf8")
+    .digest("hex");
 }
 
 function pickImageUrl(article) {
@@ -35,7 +47,8 @@ function logError(err) {
 
 function isXRateLimit(err) {
   const s = getXErrorStatus(err);
-  const remaining = err?.rateLimit?.day?.remaining ?? err?.rateLimit?.userDay?.remaining;
+  const remaining =
+    err?.rateLimit?.day?.remaining ?? err?.rateLimit?.userDay?.remaining;
   return s === 429 || remaining === 0;
 }
 
@@ -48,6 +61,10 @@ function isXDuplicate(err) {
 async function main() {
   try {
     console.log("Bot started (direct mode).");
+
+    if (PREVIEW_ONLY) {
+      console.log("Preview mode: ON (no tweets will be posted).");
+    }
 
     const articles = await fetchCryptoNews(30);
     if (!articles.length) {
@@ -71,22 +88,54 @@ async function main() {
         continue;
       }
 
-      let mediaId;
-      try {
-        const { buffer, mimeType } = await downloadImageBuffer(imageUrl);
-        if (!mimeType) {
-          console.log("Skipped: unsupported image type:", imageUrl);
+      let mediaId = null;
+
+      if (!PREVIEW_ONLY || PREVIEW_CHECK_IMAGE) {
+        try {
+          const { buffer, mimeType } = await downloadImageBuffer(imageUrl);
+          if (!mimeType) {
+            console.log("Skipped: unsupported image type:", imageUrl);
+            continue;
+          }
+
+          if (!PREVIEW_ONLY) {
+            mediaId = await uploadImage(buffer, mimeType);
+          } else {
+            console.log(
+              "Preview: image looks downloadable. mimeType:",
+              mimeType
+            );
+          }
+        } catch (imgErr) {
+          console.log("Skipped: image download/upload failed.");
+          logError(imgErr);
           continue;
         }
-        mediaId = await uploadImage(buffer, mimeType);
-      } catch (imgErr) {
-        console.log("Skipped: image download/upload failed.");
-        logError(imgErr);
-        continue;
+      } else {
+        console.log("Preview: skipping image download.");
       }
 
       try {
         console.log("Posting thread:\n", threadTextForHash);
+
+        if (PREVIEW_ONLY) {
+          console.log("\n=== THREAD PREVIEW (no post) ===\n");
+          parts.forEach((p, i) => {
+            const len = (p || "").length;
+            console.log(`--- Part ${i + 1} (${len} chars) ---`);
+            console.log(p);
+            console.log();
+          });
+          markTweeted({ url: a.url, hash: h });
+          console.log("Preview done.");
+          return;
+        }
+
+        if (!mediaId) {
+          console.log("Skipped: no mediaId available (image required).");
+          continue;
+        }
+
         const res = await postThread(parts, [mediaId]);
         console.log("Thread posted. First tweet ID:", res?.data?.id);
 

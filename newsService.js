@@ -16,6 +16,15 @@ const NEGATIVE_HOST_HINTS = [
 ];
 
 const NEGATIVE_TEXT_HINTS = [
+  "komerční sdělení",
+  "komercni sdeleni",
+  "placené",
+  "paid content",
+  "sponsored",
+  "advertorial",
+  "commercial message",
+  "partner content",
+  "press release",
   "no deposit",
   "casino",
   "slots",
@@ -66,17 +75,64 @@ function hostnameFromUrl(url) {
   }
 }
 
+function countNonEnglishChars(text) {
+  const s = normalizeWs(text || "");
+  if (!s) return 0;
+
+  let count = 0;
+
+  for (const ch of s) {
+    const code = ch.codePointAt(0);
+
+    if (code >= 0x0400 && code <= 0x04ff) count++; // Cyrillic
+    else if (code >= 0x0370 && code <= 0x03ff) count++; // Greek
+    else if (code >= 0x0600 && code <= 0x06ff) count++; // Arabic
+    else if (code >= 0x0590 && code <= 0x05ff) count++; // Hebrew
+    else if (code >= 0x4e00 && code <= 0x9fff) count++; // CJK
+    else if (code >= 0x3040 && code <= 0x30ff) count++; // Hiragana/Katakana
+    else if (code >= 0xac00 && code <= 0xd7af) count++; // Hangul
+    else if (code >= 0x00c0 && code <= 0x024f) count++; // Latin diacritics
+  }
+
+  return count;
+}
+
+function isProbablyNonEnglish(title, desc, source) {
+  const combined = `${title || ""} ${desc || ""} ${source || ""}`;
+  const nonEnCount = countNonEnglishChars(combined);
+
+  // Allow a tiny amount of diacritics for names/brands; filter if it becomes "real text"
+  return nonEnCount >= 4;
+}
+
 function isLikelySpam(article) {
   const url = article?.url || "";
   const host = hostnameFromUrl(url);
   const source = normalizeWs(article?.source?.name || "").toLowerCase();
   const title = normalizeWs(article?.title || "").toLowerCase();
   const desc = normalizeWs(article?.description || "").toLowerCase();
+  const combined = `${title} ${desc} ${source}`.toLowerCase();
+
+  if (isProbablyNonEnglish(title, desc, source)) return true;
+
+  if (
+    combined.includes("komerční sdělení") ||
+    combined.includes("komercni sdeleni")
+  )
+    return true;
+
+  if (
+    combined.includes("sponsored") ||
+    combined.includes("advertorial") ||
+    combined.includes("paid content")
+  )
+    return true;
 
   if (!host) return true;
 
   if (NEGATIVE_HOST_HINTS.some((x) => host.includes(x))) return true;
-  if (NEGATIVE_TEXT_HINTS.some((x) => title.includes(x) || desc.includes(x))) return true;
+  if (NEGATIVE_TEXT_HINTS.some((x) => title.includes(x) || desc.includes(x)))
+    return true;
 
   const positiveHits = POSITIVE_TEXT_HINTS.reduce(
     (n, k) => n + (title.includes(k) || desc.includes(k) ? 1 : 0),

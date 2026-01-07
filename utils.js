@@ -20,12 +20,26 @@ function buildHashtags(baseTags, extra = []) {
 }
 
 function buildCryptoHashtagsTR(extra = []) {
-  const baseTags = ["#kripto", "#Bitcoin", "#Ethereum", "#altcoin", "#btc", "#eth"];
+  const baseTags = [
+    "#kripto",
+    "#Bitcoin",
+    "#Ethereum",
+    "#altcoin",
+    "#btc",
+    "#eth",
+  ];
   return buildHashtags(baseTags, extra);
 }
 
 function buildCryptoHashtagsEN(extra = []) {
-  const baseTags = ["#crypto", "#Bitcoin", "#Ethereum", "#altcoins", "#BTC", "#ETH"];
+  const baseTags = [
+    "#crypto",
+    "#Bitcoin",
+    "#Ethereum",
+    "#altcoins",
+    "#BTC",
+    "#ETH",
+  ];
   return buildHashtags(baseTags, extra);
 }
 
@@ -39,16 +53,59 @@ function extractExtraCryptoTags(text) {
   return extraTags;
 }
 
-function takeSentences(text, count = 3) {
+function splitIntoSentences(text) {
   const cleaned = normalizeWs(text)
     .replace(/•/g, ". ")
-    .replace(/(\r\n|\n|\r)+/g, ". ")
+    .replace(/(\r\n|\n|\r)+/g, " ")
     .trim();
 
-  if (!cleaned) return "";
+  if (!cleaned) return [];
 
-  const parts = cleaned.split(/(?<=[.!?])\s+/).filter(Boolean);
-  return parts.slice(0, Math.min(Math.max(1, count), 3)).join(" ");
+  return cleaned
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function packSentencesIntoParts(prefix, sentences, maxLen = 280) {
+  const parts = [];
+  let current = prefix;
+
+  for (const sentence of sentences) {
+    const candidate =
+      current === prefix ? `${current}${sentence}` : `${current} ${sentence}`;
+
+    if (candidate.length <= maxLen) {
+      current = candidate;
+      continue;
+    }
+
+    if (current.trim().length > prefix.trim().length) {
+      parts.push(current.trim());
+      current = prefix;
+    }
+
+    const single = `${prefix}${sentence}`.trim();
+    if (single.length <= maxLen) {
+      current = single;
+      continue;
+    }
+
+    const safe = shorten(single, maxLen);
+    parts.push(safe);
+    current = prefix;
+  }
+
+  if (current.trim().length > prefix.trim().length) {
+    parts.push(current.trim());
+  }
+
+  return parts;
+}
+
+function takeSentences(text, count = 3) {
+  const s = splitIntoSentences(text);
+  return s.slice(0, Math.min(Math.max(1, count), 3)).join(" ");
 }
 
 function buildTurkishTweetFromArticle(article) {
@@ -79,9 +136,11 @@ function buildDirectTweetFromArticle(article) {
   const fixedParts = `Source: ${source}\n\nLink: ${url}\n\n${hashtags}`;
   const prefix = "Crypto news update:";
 
-  const base = description ? `${prefix} ${title}\n\n${description}` : `${prefix} ${title}`;
+  const base = description
+    ? `${prefix} ${title}\n\n${description}`
+    : `${prefix} ${title}`;
 
-  const maxBaseLen = 280 - (`\n\n${fixedParts}`).length;
+  const maxBaseLen = 280 - `\n\n${fixedParts}`.length;
   const safeBase = shorten(base, Math.max(120, maxBaseLen));
 
   return shorten(`${safeBase}\n\n${fixedParts}`, 280);
@@ -89,18 +148,23 @@ function buildDirectTweetFromArticle(article) {
 
 function buildDirectThreadFromArticle(article) {
   const title = normalizeWs(article?.title || "");
-  const description = takeSentences(article?.description || "", 3);
+  const description = normalizeWs(article?.description || "");
   const source = normalizeWs(article?.source?.name || "");
   const url = normalizeWs(article?.url || "");
 
   const extraTags = extractExtraCryptoTags(`${title} ${description}`);
   const hashtags = buildCryptoHashtagsEN(extraTags);
 
-  const part1 = `📰 ${title}`;
-  const part2 = description ? `🧾 ${description}` : "";
-  const part3 = `🔗 ${url}\n\n🏷️ Source: ${source}\n\n🧩 ${hashtags}`;
+  const part1 = `📰 ${title}`.trim();
 
-  return [part1, part2, part3].filter(Boolean);
+  const sentences = splitIntoSentences(description);
+  const descParts = sentences.length
+    ? packSentencesIntoParts("🧾 ", sentences, 280)
+    : [];
+
+  const footer = `🔗 ${url}\n\n🏷️ Source: ${source}\n\n🧩 ${hashtags}`.trim();
+
+  return [part1, ...descParts, footer].filter(Boolean);
 }
 
 function buildTurkishThreadFromArticle(article) {
@@ -111,12 +175,11 @@ function buildTurkishThreadFromArticle(article) {
   const extraTags = extractExtraCryptoTags(title);
   const hashtags = buildCryptoHashtagsTR(extraTags);
 
-  const part1 = `📰 ${title}`;
-  const part2 = `🔗 ${url}\n\n🏷️ Kaynak: ${source}\n\n🧩 ${hashtags}`;
+  const part1 = `📰 ${title}`.trim();
+  const part2 = `🔗 ${url}\n\n🏷️ Kaynak: ${source}\n\n🧩 ${hashtags}`.trim();
 
   return [part1, part2].filter(Boolean);
 }
-
 
 module.exports = {
   shorten,
