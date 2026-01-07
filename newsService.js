@@ -13,6 +13,7 @@ const NEGATIVE_HOST_HINTS = [
   "no-deposit",
   "affiliate",
   "adult",
+  "biztoc.com",
 ];
 
 const NEGATIVE_TEXT_HINTS = [
