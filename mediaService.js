@@ -10,8 +10,6 @@ function detectMimeType(contentType, url) {
   if (ct === "image/png") return "image/png";
   if (ct === "image/jpeg" || ct === "image/jpg") return "image/jpeg";
   if (ct === "image/webp") return "image/webp";
-
-  // Twitter does NOT accept AVIF for upload via v1 media endpoint
   if (ct === "image/avif") return null;
 
   const u = (url || "").toLowerCase();
@@ -42,7 +40,6 @@ async function downloadOnce(imageUrl) {
     timeout: 20000,
     maxRedirects: 5,
     headers: {
-      // Keep it simple: prefer formats Twitter accepts
       Accept: "image/jpeg,image/png,image/webp,image/*;q=0.8,*/*;q=0.5",
       "User-Agent":
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36",
@@ -69,7 +66,7 @@ async function downloadImageBuffer(imageUrl) {
       lastErr = err;
 
       const status = err?.response?.status;
-      if (status === 403 || status === 404) break; // no point retrying
+      if (status === 403 || status === 404) break;
 
       if (!isRetryable(err) || i === 1) break;
       await new Promise((r) => setTimeout(r, 800));

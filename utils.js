@@ -19,18 +19,6 @@ function buildHashtags(baseTags, extra = []) {
   return unique.join(" ");
 }
 
-function buildCryptoHashtagsTR(extra = []) {
-  const baseTags = [
-    "#kripto",
-    "#Bitcoin",
-    "#Ethereum",
-    "#altcoin",
-    "#btc",
-    "#eth",
-  ];
-  return buildHashtags(baseTags, extra);
-}
-
 function buildCryptoHashtagsEN(extra = []) {
   const baseTags = [
     "#crypto",
@@ -108,22 +96,6 @@ function takeSentences(text, count = 3) {
   return s.slice(0, Math.min(Math.max(1, count), 3)).join(" ");
 }
 
-function buildTurkishTweetFromArticle(article) {
-  const title = article?.title || "";
-  const source = article?.source?.name || "";
-  const url = article?.url || "";
-
-  const body = shorten(
-    `Güncel kripto haberi: ${title}\n\nKaynak: ${source}\n\nDetaylar: ${url}`,
-    240
-  );
-
-  const extraTags = extractExtraCryptoTags(title);
-  const hashtags = buildCryptoHashtagsTR(extraTags);
-
-  return shorten(`${body}\n\n${hashtags}`, 280);
-}
-
 function buildDirectTweetFromArticle(article) {
   const title = normalizeWs(article?.title || "");
   const description = takeSentences(article?.description || "", 3);
@@ -155,41 +127,26 @@ function buildDirectThreadFromArticle(article) {
   const extraTags = extractExtraCryptoTags(`${title} ${description}`);
   const hashtags = buildCryptoHashtagsEN(extraTags);
 
-  const part1 = `📰 ${title}`.trim();
+  const part1 = `${title}`.trim();
 
   const sentences = splitIntoSentences(description);
   const descParts = sentences.length
-    ? packSentencesIntoParts("🧾 ", sentences, 280)
+    ? packSentencesIntoParts(" ", sentences, 280)
     : [];
 
-  const footer = `🔗 ${url}\n\n🏷️ Source: ${source}\n\n🧩 ${hashtags}`.trim();
+  const footer = ` ${url}\n\nSource: ${source}\n\n ${hashtags}`.trim();
 
   return [part1, ...descParts, footer].filter(Boolean);
 }
 
-function buildTurkishThreadFromArticle(article) {
-  const title = normalizeWs(article?.title || "");
-  const source = normalizeWs(article?.source?.name || "");
-  const url = normalizeWs(article?.url || "");
-
-  const extraTags = extractExtraCryptoTags(title);
-  const hashtags = buildCryptoHashtagsTR(extraTags);
-
-  const part1 = `📰 ${title}`.trim();
-  const part2 = `🔗 ${url}\n\n🏷️ Kaynak: ${source}\n\n🧩 ${hashtags}`.trim();
-
-  return [part1, part2].filter(Boolean);
-}
-
 module.exports = {
+  normalizeWs,
   shorten,
-  buildCryptoHashtagsTR,
   buildCryptoHashtagsEN,
-  buildTurkishTweetFromArticle,
+  extractExtraCryptoTags,
+  splitIntoSentences,
+  packSentencesIntoParts,
+  takeSentences,
   buildDirectTweetFromArticle,
   buildDirectThreadFromArticle,
-  buildTurkishThreadFromArticle,
-  normalizeWs,
-  takeSentences,
-  extractExtraCryptoTags,
 };
