@@ -1,8 +1,8 @@
 require("dotenv").config();
 const crypto = require("crypto");
 const { fetchCryptoNews } = require("./newsService");
-const { buildDirectThreadFromArticle } = require("./utils");
-const { postThread, uploadImage } = require("./twitterClient");
+const { buildDirectTweetFromArticle } = require("./utils");
+const { postTweet, uploadImage } = require("./twitterClient");
 const { downloadImageBuffer } = require("./mediaService");
 const { hasTweetedUrl, hasTweetedHash, markTweeted } = require("./tweetCache");
 
@@ -16,10 +16,7 @@ const PREVIEW_CHECK_IMAGE =
   process.env.PREVIEW_CHECK_IMAGE === "1";
 
 function hashText(text) {
-  return crypto
-    .createHash("sha256")
-    .update(text || "", "utf8")
-    .digest("hex");
+  return crypto.createHash("sha256").update(text || "", "utf8").digest("hex");
 }
 
 function pickImageUrl(article) {
@@ -60,7 +57,7 @@ function isXDuplicate(err) {
 
 async function main() {
   try {
-    console.log("Bot started (direct mode).");
+    console.log("Bot started (direct single-post mode).");
 
     if (PREVIEW_ONLY) {
       console.log("Preview mode: ON (no tweets will be posted).");
@@ -82,9 +79,8 @@ async function main() {
       if (!imageUrl) continue;
       if (badImageUrls.has(imageUrl)) continue;
 
-      const parts = buildDirectThreadFromArticle(a);
-      const threadTextForHash = parts.join("\n\n");
-      const h = hashText(threadTextForHash);
+      const tweetText = buildDirectTweetFromArticle(a);
+      const h = hashText(tweetText);
 
       if (hasTweetedHash(h)) {
         markTweeted({ url: a.url, hash: h });
@@ -104,17 +100,11 @@ async function main() {
           if (!PREVIEW_ONLY) {
             mediaId = await uploadImage(buffer, mimeType);
           } else {
-            console.log(
-              "Preview: image looks downloadable. mimeType:",
-              mimeType
-            );
+            console.log("Preview: image looks downloadable. mimeType:", mimeType);
           }
         } catch (imgErr) {
           const status = imgErr?.response?.status;
-
-          if (status === 404 || status === 403) {
-            badImageUrls.add(imageUrl);
-          }
+          if (status === 404 || status === 403) badImageUrls.add(imageUrl);
 
           console.log("Skipped: image download/upload failed.");
           logError(imgErr);
@@ -125,16 +115,13 @@ async function main() {
       }
 
       try {
-        console.log("Posting thread:\n", threadTextForHash);
+        console.log("Posting tweet:\n", tweetText);
 
         if (PREVIEW_ONLY) {
-          console.log("\n=== THREAD PREVIEW (no post) ===\n");
-          parts.forEach((p, i) => {
-            const len = (p || "").length;
-            console.log(`--- Part ${i + 1} (${len} chars) ---`);
-            console.log(p);
-            console.log();
-          });
+          console.log("\n=== TWEET PREVIEW (no post) ===\n");
+          console.log(`Length: ${(tweetText || "").length} chars`);
+          console.log(tweetText);
+          console.log();
           markTweeted({ url: a.url, hash: h });
           console.log("Preview done.");
           return;
@@ -145,8 +132,8 @@ async function main() {
           continue;
         }
 
-        const res = await postThread(parts, [mediaId]);
-        console.log("Thread posted. First tweet ID:", res?.data?.id);
+        const res = await postTweet(tweetText, [mediaId]);
+        console.log("Tweet posted. ID:", res?.data?.id);
 
         markTweeted({ url: a.url, hash: h });
         console.log("Done.");

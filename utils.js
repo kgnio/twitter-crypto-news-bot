@@ -96,27 +96,68 @@ function takeSentences(text, count = 3) {
   return s.slice(0, Math.min(Math.max(1, count), 3)).join(" ");
 }
 
+function cleanDescription(desc) {
+  const t = normalizeWs(desc || "");
+  if (!t) return "";
+
+  const badPhrases = [
+    "appeared first on",
+    "the post",
+    "read more",
+    "continue reading",
+  ];
+
+  const lower = t.toLowerCase();
+  if (badPhrases.some((p) => lower.includes(p))) {
+    const cutAt = badPhrases
+      .map((p) => lower.indexOf(p))
+      .filter((i) => i >= 0)
+      .sort((a, b) => a - b)[0];
+
+    const sliced = normalizeWs(t.slice(0, cutAt));
+    return sliced;
+  }
+
+  return t;
+}
+
+function takeCleanSentences(text, count = 2) {
+  const cleaned = cleanDescription(text);
+  const sentences = splitIntoSentences(cleaned);
+
+  if (!sentences.length) return "";
+
+  const out = sentences.slice(0, Math.max(1, Math.min(3, count))).join(" ");
+
+  return out.replace(/\s*\u2026\s*$/g, "").replace(/\s*\.\.\.\s*$/g, "").trim();
+}
+
+
 function buildDirectTweetFromArticle(article) {
   const title = normalizeWs(article?.title || "");
-  const description = takeSentences(article?.description || "", 3);
+  const description = normalizeWs(article?.description || "");
   const source = normalizeWs(article?.source?.name || "");
   const url = normalizeWs(article?.url || "");
 
   const extraTags = extractExtraCryptoTags(`${title} ${description}`);
   const hashtags = buildCryptoHashtagsEN(extraTags);
 
-  const fixedParts = `Source: ${source}\n\nLink: ${url}\n\n${hashtags}`;
-  const prefix = "Crypto news update:";
+  const lines = [];
 
-  const base = description
-    ? `${prefix} ${title}\n\n${description}`
-    : `${prefix} ${title}`;
+  if (title) lines.push(title);
+  if (description) lines.push("", description);
 
-  const maxBaseLen = 280 - `\n\n${fixedParts}`.length;
-  const safeBase = shorten(base, Math.max(120, maxBaseLen));
+  if (url) lines.push("", url);
 
-  return shorten(`${safeBase}\n\n${fixedParts}`, 280);
+  if (source && url) lines.push("", `${source}: ${url}`);
+  else if (source) lines.push("", source);
+
+  if (hashtags) lines.push("", hashtags);
+
+  return lines.join("\n").trim();
 }
+
+
 
 function buildDirectThreadFromArticle(article) {
   const title = normalizeWs(article?.title || "");

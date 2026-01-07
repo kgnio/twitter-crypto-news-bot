@@ -1,6 +1,9 @@
 const axios = require("axios");
 const { normalizeWs } = require("./utils");
 
+const MAX_TITLE_LEN = Number(process.env.MAX_TITLE_LEN || 250);
+const MAX_DESC_LEN = Number(process.env.MAX_DESC_LEN || 250);
+
 const NEGATIVE_HOST_HINTS = [
   "casino",
   "slots",
@@ -85,14 +88,14 @@ function countNonEnglishChars(text) {
   for (const ch of s) {
     const code = ch.codePointAt(0);
 
-    if (code >= 0x0400 && code <= 0x04ff) count++; // Cyrillic
-    else if (code >= 0x0370 && code <= 0x03ff) count++; // Greek
-    else if (code >= 0x0600 && code <= 0x06ff) count++; // Arabic
-    else if (code >= 0x0590 && code <= 0x05ff) count++; // Hebrew
-    else if (code >= 0x4e00 && code <= 0x9fff) count++; // CJK
-    else if (code >= 0x3040 && code <= 0x30ff) count++; // Hiragana/Katakana
-    else if (code >= 0xac00 && code <= 0xd7af) count++; // Hangul
-    else if (code >= 0x00c0 && code <= 0x024f) count++; // Latin diacritics
+    if (code >= 0x0400 && code <= 0x04ff) count++;
+    else if (code >= 0x0370 && code <= 0x03ff) count++;
+    else if (code >= 0x0600 && code <= 0x06ff) count++;
+    else if (code >= 0x0590 && code <= 0x05ff) count++;
+    else if (code >= 0x4e00 && code <= 0x9fff) count++;
+    else if (code >= 0x3040 && code <= 0x30ff) count++;
+    else if (code >= 0xac00 && code <= 0xd7af) count++;
+    else if (code >= 0x00c0 && code <= 0x024f) count++;
   }
 
   return count;
@@ -101,9 +104,18 @@ function countNonEnglishChars(text) {
 function isProbablyNonEnglish(title, desc, source) {
   const combined = `${title || ""} ${desc || ""} ${source || ""}`;
   const nonEnCount = countNonEnglishChars(combined);
-
-  // Allow a tiny amount of diacritics for names/brands; filter if it becomes "real text"
   return nonEnCount >= 4;
+}
+
+function isTooLong(article) {
+  const title = normalizeWs(article?.title || "");
+  const desc = normalizeWs(article?.description || "");
+
+  if (!title) return true;
+  if (title.length > MAX_TITLE_LEN) return true;
+  if (desc && desc.length > MAX_DESC_LEN) return true;
+
+  return false;
 }
 
 function isLikelySpam(article) {
@@ -183,20 +195,24 @@ async function fetchCryptoNews(limit = 5) {
 
   const url = "https://newsapi.org/v2/everything";
 
+  const poolSize = Math.max(30, Math.min(100, limit * 12));
+
   const { data } = await axios.get(url, {
     params: {
       q: "crypto OR cryptocurrency OR bitcoin OR ethereum OR blockchain OR defi OR stablecoin OR ETF",
       language: "en",
       sortBy: "publishedAt",
-      pageSize: Math.max(10, Math.min(100, limit)),
+      pageSize: poolSize,
       apiKey,
     },
+    timeout: 20000,
   });
 
   const raw = Array.isArray(data?.articles) ? data.articles : [];
 
   const filtered = raw
     .filter((a) => a?.title && a?.url)
+    .filter((a) => !isTooLong(a))
     .filter((a) => !isLikelySpam(a))
     .sort((a, b) => qualityScore(b) - qualityScore(a));
 
