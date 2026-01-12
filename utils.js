@@ -136,7 +136,6 @@ function takeCleanSentences(text, count = 2) {
 function buildDirectTweetFromArticle(article) {
   const title = normalizeWs(article?.title || "");
   const description = normalizeWs(article?.description || "");
-  const source = normalizeWs(article?.source?.name || "");
   const url = normalizeWs(article?.url || "");
 
   const extraTags = extractExtraCryptoTags(`${title} ${description}`);
@@ -147,15 +146,13 @@ function buildDirectTweetFromArticle(article) {
   if (title) lines.push(title);
   if (description) lines.push("", description);
 
-  if (url) lines.push("", url);
-
-  if (source && url) lines.push("", `${source}: ${url}`);
-  else if (source) lines.push("", source);
+  if (url) lines.push("", `Source: ${url}`);
 
   if (hashtags) lines.push("", hashtags);
 
   return lines.join("\n").trim();
 }
+
 
 
 
