@@ -180,7 +180,6 @@ function qualityScore(article) {
   else if (desc.length >= 60) score += 1;
 
   if (img) score += 2;
-
   if (host) score += 1;
 
   const t = `${title} ${desc}`.toLowerCase();
@@ -194,7 +193,6 @@ async function fetchCryptoNews(limit = 5) {
   if (!apiKey) throw new Error("NEWS_API_KEY is missing.");
 
   const url = "https://newsapi.org/v2/everything";
-
   const poolSize = Math.max(30, Math.min(100, limit * 12));
 
   const { data } = await axios.get(url, {
@@ -212,7 +210,7 @@ async function fetchCryptoNews(limit = 5) {
 
   const filtered = raw
     .filter((a) => a?.title && a?.url)
-    .filter((a) => !isTooLong(a))
+    .filter((a) => !isTooLong(a)) 
     .filter((a) => !isLikelySpam(a))
     .sort((a, b) => qualityScore(b) - qualityScore(a));
 
