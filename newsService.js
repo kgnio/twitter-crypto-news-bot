@@ -4,6 +4,37 @@ const { normalizeWs } = require("./utils");
 const MAX_TITLE_LEN = Number(process.env.MAX_TITLE_LEN || 250);
 const MAX_DESC_LEN = Number(process.env.MAX_DESC_LEN || 250);
 
+/**
+ * HARD BLOCK: PR wires, affiliate aggregators, spam / low-quality sources.
+ */
+const HARD_BLOCK_HOSTS = [
+  // Press release wires
+  "globenewswire.com",
+  "prnewswire.com",
+  "businesswire.com",
+  "accesswire.com",
+  "newsfilecorp.com",
+  "einpresswire.com",
+  "openpr.com",
+  "marketwired.com",
+  "wiredrelease.com",
+  "webwire.com",
+
+  // Finance/stock PR hubs (çoğu PR basar)
+  "streetinsider.com",
+  "benzinga.com", 
+  "investing.com", 
+  "marketscreener.com",
+  "stocktitan.net",
+  "stockhouse.com",
+
+  // Spam / content farms / aggregators
+  "biztoc.com",
+  "newsbreak.com",
+  "themarketsperiodical.com",
+  "cryptopolitan.com",
+];
+
 const NEGATIVE_HOST_HINTS = [
   "casino",
   "slots",
@@ -16,19 +47,44 @@ const NEGATIVE_HOST_HINTS = [
   "no-deposit",
   "affiliate",
   "adult",
+
+  // PR / wire hints
+  "newswire",
+  "pressrelease",
+  "press-release",
+  "wire.com",
+  "globeNewswire".toLowerCase(),
+  "businesswire",
+  "prnewswire",
+  "accesswire",
+
+  // Aggregator hint
   "biztoc.com",
 ];
 
 const NEGATIVE_TEXT_HINTS = [
+  // Sponsored / advertorial / PR
   "komerční sdělení",
   "komercni sdeleni",
   "placené",
   "paid content",
   "sponsored",
+  "sponsorship",
   "advertorial",
   "commercial message",
   "partner content",
   "press release",
+  "press-release",
+  "for immediate release",
+  "globenewswire",
+  "prnewswire",
+  "business wire",
+  "accesswire",
+  "newsfile",
+  "ein presswire",
+  "openpr",
+
+  // Affiliate / gambling etc
   "no deposit",
   "casino",
   "slots",
@@ -55,20 +111,28 @@ const POSITIVE_TEXT_HINTS = [
   "eth",
   "solana",
   "bnb",
-  "sec",
-  "etf",
+  "xrp",
+  "dogecoin",
+  "stablecoin",
+  "defi",
+  "blockchain",
+  "web3",
   "on-chain",
   "onchain",
+  "staking",
+  "layer",
+  "l2",
+  "rollup",
+  "wallet",
   "exchange",
   "binance",
   "coinbase",
   "kraken",
-  "derivatives",
-  "staking",
-  "layer",
-  "l2",
-  "protocol",
-  "stablecoin",
+  "etf",
+  "sec",
+  "regulation",
+  "crypto",
+  "cryptocurrency",
 ];
 
 function hostnameFromUrl(url) {
@@ -77,6 +141,12 @@ function hostnameFromUrl(url) {
   } catch {
     return "";
   }
+}
+
+function isHardBlockedHost(host) {
+  if (!host) return true;
+  // exact match or subdomain match
+  return HARD_BLOCK_HOSTS.some((h) => host === h || host.endsWith("." + h));
 }
 
 function countNonEnglishChars(text) {
@@ -88,14 +158,14 @@ function countNonEnglishChars(text) {
   for (const ch of s) {
     const code = ch.codePointAt(0);
 
-    if (code >= 0x0400 && code <= 0x04ff) count++;
-    else if (code >= 0x0370 && code <= 0x03ff) count++;
-    else if (code >= 0x0600 && code <= 0x06ff) count++;
-    else if (code >= 0x0590 && code <= 0x05ff) count++;
-    else if (code >= 0x4e00 && code <= 0x9fff) count++;
-    else if (code >= 0x3040 && code <= 0x30ff) count++;
-    else if (code >= 0xac00 && code <= 0xd7af) count++;
-    else if (code >= 0x00c0 && code <= 0x024f) count++;
+    if (code >= 0x0400 && code <= 0x04ff) count++; // Cyrillic
+    else if (code >= 0x0370 && code <= 0x03ff) count++; // Greek
+    else if (code >= 0x0600 && code <= 0x06ff) count++; // Arabic
+    else if (code >= 0x0590 && code <= 0x05ff) count++; // Hebrew
+    else if (code >= 0x4e00 && code <= 0x9fff) count++; // CJK
+    else if (code >= 0x3040 && code <= 0x30ff) count++; // Hiragana/Katakana
+    else if (code >= 0xac00 && code <= 0xd7af) count++; // Hangul
+    else if (code >= 0x00c0 && code <= 0x024f) count++; // Latin diacritics
   }
 
   return count;
@@ -118,49 +188,61 @@ function isTooLong(article) {
   return false;
 }
 
+/**
+ * Basic relevance: ensure it's actually crypto-related.
+ */
+function hasCryptoRelevance(title, desc) {
+  const t = `${title || ""} ${desc || ""}`.toLowerCase();
+  const hits = POSITIVE_TEXT_HINTS.reduce(
+    (n, k) => n + (t.includes(k) ? 1 : 0),
+    0
+  );
+  return hits >= 2;
+}
+
 function isLikelySpam(article) {
   const url = article?.url || "";
   const host = hostnameFromUrl(url);
-  const source = normalizeWs(article?.source?.name || "").toLowerCase();
-  const title = normalizeWs(article?.title || "").toLowerCase();
-  const desc = normalizeWs(article?.description || "").toLowerCase();
+
+  const sourceRaw = normalizeWs(article?.source?.name || "");
+  const source = sourceRaw.toLowerCase();
+
+  const titleRaw = normalizeWs(article?.title || "");
+  const descRaw = normalizeWs(article?.description || "");
+
+  const title = titleRaw.toLowerCase();
+  const desc = descRaw.toLowerCase();
+
   const combined = `${title} ${desc} ${source}`.toLowerCase();
-
-  if (isProbablyNonEnglish(title, desc, source)) return true;
-
-  if (
-    combined.includes("komerční sdělení") ||
-    combined.includes("komercni sdeleni")
-  )
-    return true;
-
-  if (
-    combined.includes("sponsored") ||
-    combined.includes("advertorial") ||
-    combined.includes("paid content")
-  )
-    return true;
 
   if (!host) return true;
 
-  if (NEGATIVE_HOST_HINTS.some((x) => host.includes(x))) return true;
-  if (NEGATIVE_TEXT_HINTS.some((x) => title.includes(x) || desc.includes(x)))
+  // HARD BLOCK domains
+  if (isHardBlockedHost(host)) return true;
+
+  // Non-English filter
+  if (isProbablyNonEnglish(title, desc, source)) return true;
+
+  // PR / wire source-name hard blocks
+  if (
+    source.includes("globenewswire") ||
+    source.includes("prnewswire") ||
+    source.includes("business wire") ||
+    source.includes("accesswire") ||
+    source.includes("ein presswire") ||
+    source.includes("newsfile")
+  ) {
     return true;
+  }
 
-  const positiveHits = POSITIVE_TEXT_HINTS.reduce(
-    (n, k) => n + (title.includes(k) || desc.includes(k) ? 1 : 0),
-    0
-  );
+  // Text-based spam signals
+  if (NEGATIVE_TEXT_HINTS.some((x) => combined.includes(x))) return true;
 
-  const negativeHits = NEGATIVE_TEXT_HINTS.reduce(
-    (n, k) => n + (title.includes(k) ? 1 : 0),
-    0
-  );
+  // Host hint spam signals
+  if (NEGATIVE_HOST_HINTS.some((x) => host.includes(x))) return true;
 
-  if (positiveHits === 0) return true;
-  if (negativeHits >= 1 && positiveHits <= 1) return true;
-
-  if (source.includes("blog") && positiveHits <= 1) return true;
+  // If not actually crypto related, drop it
+  if (!hasCryptoRelevance(titleRaw, descRaw)) return true;
 
   return false;
 }
@@ -183,7 +265,11 @@ function qualityScore(article) {
   if (host) score += 1;
 
   const t = `${title} ${desc}`.toLowerCase();
-  if (POSITIVE_TEXT_HINTS.some((k) => t.includes(k))) score += 1;
+  const posHits = POSITIVE_TEXT_HINTS.reduce(
+    (n, k) => n + (t.includes(k) ? 1 : 0),
+    0
+  );
+  score += Math.min(3, posHits); 
 
   return score;
 }
@@ -210,7 +296,7 @@ async function fetchCryptoNews(limit = 5) {
 
   const filtered = raw
     .filter((a) => a?.title && a?.url)
-    .filter((a) => !isTooLong(a)) 
+    .filter((a) => !isTooLong(a))
     .filter((a) => !isLikelySpam(a))
     .sort((a, b) => qualityScore(b) - qualityScore(a));
 
