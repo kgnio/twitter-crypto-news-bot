@@ -4,7 +4,14 @@ const { fetchCryptoNews } = require("./newsService");
 const { buildDirectTweetFromArticle } = require("./utils");
 const { postTweet, uploadImage } = require("./twitterClient");
 const { downloadImageBuffer } = require("./mediaService");
-const { hasTweetedUrl, hasTweetedHash, markTweeted } = require("./tweetCache");
+const {
+  hasTweetedUrl,
+  hasTweetedHash,
+  markTweeted,
+  getRateLimitedUntil,
+  setRateLimitedUntil,
+  clearRateLimitedUntil,
+} = require("./tweetCache");
 
 const PREVIEW_ONLY =
   process.argv.includes("--dry-run") ||
@@ -15,8 +22,18 @@ const PREVIEW_CHECK_IMAGE =
   process.argv.includes("--check-image") ||
   process.env.PREVIEW_CHECK_IMAGE === "1";
 
+function getArg(name) {
+  const a = process.argv.find((x) => x.startsWith(`--${name}=`));
+  return a ? a.split("=").slice(1).join("=") : null;
+}
+
+const SLOT = (getArg("slot") || process.env.SLOT || "EU_OPEN").toUpperCase();
+
 function hashText(text) {
-  return crypto.createHash("sha256").update(text || "", "utf8").digest("hex");
+  return crypto
+    .createHash("sha256")
+    .update(text || "", "utf8")
+    .digest("hex");
 }
 
 function pickImageUrl(article) {
@@ -57,13 +74,25 @@ function isXDuplicate(err) {
 
 async function main() {
   try {
-    console.log("Bot started (direct single-post mode).");
+    console.log("Bot started (direct single-post mode). Slot:", SLOT);
+
+    const now = Date.now();
+    const lockedUntil = getRateLimitedUntil();
+
+    if (lockedUntil && now < lockedUntil) {
+      const d = new Date(lockedUntil).toISOString();
+      console.log(`Rate limit lock active. Skipping until: ${d}`);
+      return;
+    }
+    if (lockedUntil && now >= lockedUntil) {
+      clearRateLimitedUntil();
+    }
 
     if (PREVIEW_ONLY) {
       console.log("Preview mode: ON (no tweets will be posted).");
     }
 
-    const articles = await fetchCryptoNews(90);
+    const articles = await fetchCryptoNews(90, { slot: SLOT });
     if (!articles.length) {
       console.log("No articles found.");
       return;
@@ -100,7 +129,10 @@ async function main() {
           if (!PREVIEW_ONLY) {
             mediaId = await uploadImage(buffer, mimeType);
           } else {
-            console.log("Preview: image looks downloadable. mimeType:", mimeType);
+            console.log(
+              "Preview: image looks downloadable. mimeType:",
+              mimeType
+            );
           }
         } catch (imgErr) {
           const status = imgErr?.response?.status;
@@ -140,7 +172,28 @@ async function main() {
         return;
       } catch (postErr) {
         if (isXRateLimit(postErr)) {
-          console.log("Stopped: rate limit reached for today.");
+          const resetSec =
+            postErr?.rateLimit?.day?.reset ??
+            postErr?.rateLimit?.userDay?.reset ??
+            null;
+          let untilMs;
+          if (resetSec) {
+            untilMs = Number(resetSec) * 1000;
+          } else {
+            const d = new Date();
+            const utcY = d.getUTCFullYear();
+            const utcM = d.getUTCMonth();
+            const utcD = d.getUTCDate();
+            untilMs = Date.UTC(utcY, utcM, utcD + 1, 0, 10, 0);
+          }
+
+          setRateLimitedUntil(untilMs);
+
+          console.log(
+            `Stopped: rate limit reached. Locking bot until ${new Date(
+              untilMs
+            ).toISOString()}`
+          );
           logError(postErr);
           return;
         }

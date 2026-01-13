@@ -1,62 +1,97 @@
 const fs = require("fs");
 const path = require("path");
 
-const CACHE_PATH = path.join(__dirname, ".tweeted.json");
+const CACHE_PATH =
+  process.env.TWEET_CACHE_PATH || path.join(__dirname, ".tweet-cache.json");
 
-function readCache() {
+let state = {
+  tweetedUrls: {},
+  tweetedHashes: {},
+  rateLimitedUntil: null,
+};
+
+let loaded = false;
+
+function safeReadJson(filePath) {
   try {
-    const raw = fs.readFileSync(CACHE_PATH, "utf8");
-    const data = JSON.parse(raw);
-
-    if (!Array.isArray(data)) return [];
-
-    if (data.length && typeof data[0] === "string") {
-      return data.map((url) => ({ url, hash: null, at: Date.now() }));
-    }
-
-    return data
-      .map((x) => ({
-        url: typeof x?.url === "string" ? x.url : null,
-        hash: typeof x?.hash === "string" ? x.hash : null,
-        at: typeof x?.at === "number" ? x.at : Date.now(),
-      }))
-      .filter((x) => x.url || x.hash);
+    if (!fs.existsSync(filePath)) return null;
+    const raw = fs.readFileSync(filePath, "utf8");
+    if (!raw) return null;
+    return JSON.parse(raw);
   } catch {
-    return [];
+    return null;
   }
 }
 
-function writeCache(items) {
-  const sliced = items.slice(0, 500);
-  fs.writeFileSync(CACHE_PATH, JSON.stringify(sliced, null, 2));
+function safeWriteJson(filePath, obj) {
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(obj, null, 2), "utf8");
+  } catch (e) {
+    console.error("[tweetCache] write failed:", e?.message || e);
+  }
+}
+
+function loadCache() {
+  if (loaded) return state;
+  const fromDisk = safeReadJson(CACHE_PATH);
+  if (fromDisk && typeof fromDisk === "object") {
+    state = {
+      tweetedUrls: fromDisk.tweetedUrls || {},
+      tweetedHashes: fromDisk.tweetedHashes || {},
+      rateLimitedUntil: fromDisk.rateLimitedUntil ?? null,
+    };
+  }
+  loaded = true;
+  return state;
+}
+
+function saveCache() {
+  if (!loaded) loadCache();
+  safeWriteJson(CACHE_PATH, state);
 }
 
 function hasTweetedUrl(url) {
-  if (!url) return false;
-  const cache = readCache();
-  return cache.some((x) => x.url === url);
+  loadCache();
+  return !!state.tweetedUrls[url];
 }
 
 function hasTweetedHash(hash) {
-  if (!hash) return false;
-  const cache = readCache();
-  return cache.some((x) => x.hash === hash);
+  loadCache();
+  return !!state.tweetedHashes[hash];
 }
 
 function markTweeted({ url, hash }) {
-  if (!url && !hash) return;
-
-  const cache = readCache();
-
-  const filtered = cache.filter(
-    (x) => (url ? x.url !== url : true) && (hash ? x.hash !== hash : true)
-  );
-
-  const next = [
-    { url: url || null, hash: hash || null, at: Date.now() },
-    ...filtered,
-  ];
-  writeCache(next);
+  loadCache();
+  const ts = Date.now();
+  if (url) state.tweetedUrls[url] = ts;
+  if (hash) state.tweetedHashes[hash] = ts;
+  saveCache();
 }
 
-module.exports = { hasTweetedUrl, hasTweetedHash, markTweeted };
+function getRateLimitedUntil() {
+  loadCache();
+  const v = state.rateLimitedUntil;
+  return typeof v === "number" ? v : null;
+}
+
+function setRateLimitedUntil(untilMs) {
+  loadCache();
+  state.rateLimitedUntil = Number(untilMs) || null;
+  saveCache();
+}
+
+function clearRateLimitedUntil() {
+  loadCache();
+  state.rateLimitedUntil = null;
+  saveCache();
+}
+
+module.exports = {
+  loadCache,
+  hasTweetedUrl,
+  hasTweetedHash,
+  markTweeted,
+  getRateLimitedUntil,
+  setRateLimitedUntil,
+  clearRateLimitedUntil,
+};
