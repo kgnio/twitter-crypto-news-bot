@@ -183,6 +183,8 @@ function uniq(arr) {
   return Array.from(new Set((arr || []).filter(Boolean)));
 }
 
+//*! TODO: Implement more advanced tag extraction using NLP or ML techniques
+
 function extractTagsFromText(text) {
   const t = (normalizeWs(text) || "").toLowerCase();
   const out = [];
@@ -376,18 +378,29 @@ function buildHashtagsFromContent({
 
   const used = uniq([...core, ...pickedFromText]);
   const remaining = Math.max(0, total - used.length);
-  if (remaining === 0) return used.join(" ");
 
-  const poolCandidates = TAG_POOL.filter((x) => !used.includes(x));
-  const pickedFromPool = pickRandomUnique(
-    poolCandidates,
-    remaining,
-    url || title || description
-  );
+  let pickedFromPool = [];
 
-  return uniq([...used, ...pickedFromPool])
-    .slice(0, total)
-    .join(" ");
+  if (remaining > 0) {
+    const poolCandidates = TAG_POOL.filter((x) => !used.includes(x));
+    pickedFromPool = pickRandomUnique(
+      poolCandidates,
+      remaining,
+      url || title || description
+    );
+  }
+
+  const finalTags = uniq([...used, ...pickedFromPool]).slice(0, total);
+
+  console.log("=== TAG DEBUG ===");
+  console.log("Title:", title);
+  console.log("From CORE:", core);
+  console.log("From TEXT:", pickedFromText);
+  console.log("From POOL:", pickedFromPool);
+  console.log("FINAL TAGS:", finalTags);
+  console.log("=================\n");
+
+  return finalTags.join(" ");
 }
 
 function buildDirectTweetFromArticle(article) {
