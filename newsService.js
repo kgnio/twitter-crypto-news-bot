@@ -85,26 +85,93 @@ const NEGATIVE_TEXT_HINTS = [
 ];
 
 const POSITIVE_TEXT_HINTS = [
+  // Core crypto / markets
+  "crypto",
+  "cryptocurrency",
+  "digital asset",
   "bitcoin",
   "btc",
   "ethereum",
   "eth",
   "solana",
   "bnb",
-  "sec",
-  "etf",
-  "on-chain",
-  "onchain",
+  "stablecoin",
+  "defi",
+  "blockchain",
+
+  // Exchanges / companies
   "exchange",
   "binance",
   "coinbase",
   "kraken",
+  "microstrategy",
+  "blackrock",
+  "fidelity",
+  "grayscale",
+
+  // Regulation / policy (expanded)
+  "sec",
+  "cftc",
+  "doj",
+  "senate",
+  "congress",
+  "treasury",
+  "regulation",
+  "regulatory",
+  "lawmakers",
+  "bill",
+  "sanctions",
+  "compliance",
+  "kyc",
+  "aml",
+  "bank",
+  "banks",
+  "debanking",
+  "bank secrecy act",
+  "bsa",
+  "fincen",
+  "ofac",
+  "sec filing",
+  "10-k",
+  "10q",
+  "10-q",
+  "8-k",
+  "8k",
+
+  // ETFs / institutional
+  "etf",
+  "spot etf",
+  "issuer",
+  "custody",
+  "institutional",
+  "asset manager",
+  "hedge fund",
+  "pension",
+  "public company",
+
+  // Derivatives / on-chain
+  "on-chain",
+  "onchain",
   "derivatives",
+  "futures",
+  "options",
+  "perps",
+  "perpetual",
+  "funding rate",
+  "open interest",
+  "liquidation",
+  "liquidations",
+  "whale",
+  "whales",
+  "wallet",
+  "exchange inflow",
+  "exchange outflow",
+
+  // Infrastructure / tech
   "staking",
   "layer",
   "l2",
   "protocol",
-  "stablecoin",
 ];
 
 const HARD_BLOCK_REGEXES = [
@@ -537,6 +604,7 @@ async function fetchCryptoNews(limit = 5, opts = {}) {
 
   let picked = filterAndSort(pool, limit, slot);
   if (picked.length) return picked;
+
   for (let p = 2; p <= MAX_PAGES; p++) {
     const next = await fetchPage({ apiKey, pageSize, page: p });
     pool = dedupeByUrl([...pool, ...next]);

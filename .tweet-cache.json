@@ -1,0 +1,11 @@
+{
+  "tweetedUrls": {
+    "https://cointelegraph.com/news/sec-bullish-crypto-market-structure-bill-trump-desk": 1768374469288,
+    "https://cointelegraph.com/news/debunking-unsubstantiated-banking-industry-concerns-about-stablecoins": 1768377606455
+  },
+  "tweetedHashes": {
+    "62520aaf7df886afcaae63edc8965090630158e4ec4ab4eeed49a926d0bd38eb": 1768374469288,
+    "2744e0866971a908ea784ec44fc21cfc01a06784b85b4b3c46bfee14f17714b3": 1768377606455
+  },
+  "rateLimitedUntil": null
+}
