@@ -1,11 +1,15 @@
 {
   "tweetedUrls": {
-    "https://cointelegraph.com/news/sec-bullish-crypto-market-structure-bill-trump-desk": 1768374469288,
-    "https://cointelegraph.com/news/debunking-unsubstantiated-banking-industry-concerns-about-stablecoins": 1768377606455
+    "https://www.coindesk.com/markets/2026/01/13/bitcoin-rose-above-usd92-000-as-blackrock-etf-moved-usd300-million-to-coinbase-prime": 1768397404345,
+    "https://cointelegraph.com/news/senate-crypto-market-structure-stablecoin-rewards-draft": 1768399150404,
+    "https://cointelegraph.com/news/fitch-warns-bitcoin-backed-securities-market-value-risk": 1768404604324,
+    "https://decrypt.co/354411/crypto-bill-draft-grants-xrp-solana-and-dogecoin-same-legal-status-as-bitcoin": 1768419004511
   },
   "tweetedHashes": {
-    "62520aaf7df886afcaae63edc8965090630158e4ec4ab4eeed49a926d0bd38eb": 1768374469288,
-    "2744e0866971a908ea784ec44fc21cfc01a06784b85b4b3c46bfee14f17714b3": 1768377606455
+    "8d1327edb43ea1d13b4eeca2ac7030de41784a950add08f1f4562d19ec58e194": 1768397404345,
+    "efdc4e4a00a82010eb4cfae8ccb91c251a1fcbab646115fbd251a03185222d9b": 1768399150404,
+    "da501414ab294a78857cd5571e8bd4b53078cd1bf1f81f9720712178d0b203f8": 1768404604324,
+    "66c9c2c46f41daccab417d617fe08b09c39da0eb05afa616f9865511e2e349f3": 1768419004511
   },
   "rateLimitedUntil": null
 }

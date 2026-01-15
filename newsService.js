@@ -1,5 +1,18 @@
 const axios = require("axios");
-const { normalizeWs } = require("./utils");
+const { normalizeWs, buildFallbackSearchHints } = require("./utils");
+const {
+  NEWS_DOMAINS_ALLOW,
+  NEGATIVE_HOST_HINTS,
+  HARD_BLOCK_PHRASES,
+  NEGATIVE_TEXT_HINTS,
+  POSITIVE_TEXT_HINTS,
+  CRYPTO_ANCHORS,
+  CRYPTO_ANCHOR_REGEXES,
+  HARD_BLOCK_REGEXES,
+  SLOT_PRIORITY_KEYS,
+  PRIORITY_RULES,
+  SOFT_PENALTIES,
+} = require("./newsRules");
 
 const MAX_TITLE_LEN = Number(process.env.MAX_TITLE_LEN || 250);
 const MAX_DESC_LEN = Number(process.env.MAX_DESC_LEN || 250);
@@ -9,371 +22,6 @@ const MIN_POOL_SIZE = Number(process.env.MIN_POOL_SIZE || 60);
 const MAX_POOL_SIZE = Number(process.env.MAX_POOL_SIZE || 100);
 
 const MAX_PAGES = Number(process.env.NEWS_MAX_PAGES || 4);
-
-const NEGATIVE_HOST_HINTS = [
-  "casino",
-  "slots",
-  "slot",
-  "bet",
-  "gambl",
-  "poker",
-  "sportsbook",
-  "bonus",
-  "no-deposit",
-  "affiliate",
-  "adult",
-  "biztoc.com",
-  "globenewswire.com",
-];
-
-const HARD_BLOCK_PHRASES = [
-  "price prediction",
-  "price target",
-  "prediction 2030",
-  "prediction 2040",
-  "could go to",
-  "will hit",
-  "to $1 million",
-  "$1 million",
-  "anonymous analyst",
-  "anon analyst",
-  "insider says",
-  "rumor has it",
-  "sources say",
-  "sponsored",
-  "paid content",
-  "advertorial",
-  "partner content",
-  "press release",
-  "casino",
-  "betting",
-  "sportsbook",
-  "slots",
-  "jackpot",
-  "bonus code",
-  "promo code",
-  "airdrop claim",
-];
-
-const NEGATIVE_TEXT_HINTS = [
-  "komerční sdělení",
-  "komercni sdeleni",
-  "placené",
-  "paid content",
-  "sponsored",
-  "advertorial",
-  "commercial message",
-  "partner content",
-  "press release",
-  "no deposit",
-  "casino",
-  "slots",
-  "slot machine",
-  "betting",
-  "sportsbook",
-  "wager",
-  "gambling",
-  "bonus code",
-  "promo code",
-  "free spins",
-  "jackpot",
-  "roulette",
-  "blackjack",
-  "poker",
-  "loan",
-  "payday",
-];
-
-const POSITIVE_TEXT_HINTS = [
-  // Core crypto / markets
-  "crypto",
-  "cryptocurrency",
-  "digital asset",
-  "bitcoin",
-  "btc",
-  "ethereum",
-  "eth",
-  "solana",
-  "bnb",
-  "stablecoin",
-  "defi",
-  "blockchain",
-
-  // Exchanges / companies
-  "exchange",
-  "binance",
-  "coinbase",
-  "kraken",
-  "microstrategy",
-  "blackrock",
-  "fidelity",
-  "grayscale",
-
-  // Regulation / policy (expanded)
-  "sec",
-  "cftc",
-  "doj",
-  "senate",
-  "congress",
-  "treasury",
-  "regulation",
-  "regulatory",
-  "lawmakers",
-  "bill",
-  "sanctions",
-  "compliance",
-  "kyc",
-  "aml",
-  "bank",
-  "banks",
-  "debanking",
-  "bank secrecy act",
-  "bsa",
-  "fincen",
-  "ofac",
-  "sec filing",
-  "10-k",
-  "10q",
-  "10-q",
-  "8-k",
-  "8k",
-
-  // ETFs / institutional
-  "etf",
-  "spot etf",
-  "issuer",
-  "custody",
-  "institutional",
-  "asset manager",
-  "hedge fund",
-  "pension",
-  "public company",
-
-  // Derivatives / on-chain
-  "on-chain",
-  "onchain",
-  "derivatives",
-  "futures",
-  "options",
-  "perps",
-  "perpetual",
-  "funding rate",
-  "open interest",
-  "liquidation",
-  "liquidations",
-  "whale",
-  "whales",
-  "wallet",
-  "exchange inflow",
-  "exchange outflow",
-
-  // Infrastructure / tech
-  "staking",
-  "layer",
-  "l2",
-  "protocol",
-];
-
-const HARD_BLOCK_REGEXES = [
-  /\bprice\s+prediction\b/i,
-  /\bprice\s+target\b/i,
-  /\b(prediction|forecast)\s+20(2[5-9]|[3-9]\d)\b/i,
-  /\b(anonymous|unnamed|pseudonymous)\s+analyst\b/i,
-  /\b(could|may|might)\s+(reach|hit|go to)\s+\$?\d+/i,
-];
-
-const SLOT_PRIORITY_KEYS = {
-  EU_OPEN: [
-    "etf",
-    "spot etf",
-    "sec",
-    "regulation",
-    "regulatory",
-    "bill",
-    "lawmakers",
-    "clarity act",
-    "market structure",
-    "macro",
-    "inflation",
-    "cpi",
-    "rates",
-    "rate cut",
-    "rate hike",
-    "fed",
-    "fomc",
-    "treasury",
-    "debt",
-    "yield",
-    "bond",
-    "earnings",
-    "balance sheet",
-    "guidance",
-    "revenue",
-    "net income",
-    "institutional",
-    "asset manager",
-    "hedge fund",
-    "blackrock",
-    "fidelity",
-    "ark",
-    "grayscale",
-    "microstrategy",
-    "coinbase",
-  ],
-  US_PRE: [
-    "on-chain",
-    "onchain",
-    "glassnode",
-    "cryptoquant",
-    "nansen",
-    "arkham",
-    "whale",
-    "whales",
-    "wallet",
-    "exchange inflow",
-    "exchange outflow",
-    "liquidation",
-    "liquidations",
-    "funding rate",
-    "open interest",
-    "oi",
-    "perps",
-    "perpetual",
-    "derivatives",
-    "futures",
-    "options",
-  ],
-  US_OPEN: [
-    "breaking",
-    "sec",
-    "etf",
-    "approval",
-    "lawsuit",
-    "settlement",
-    "institutional",
-    "asset manager",
-    "treasury",
-    "public company",
-    "coinbase",
-    "binance",
-    "exchange",
-    "hack",
-    "hacked",
-    "exploit",
-    "suspended",
-    "halted",
-  ],
-  US_PRIME: [
-    "analysis",
-    "report",
-    "research",
-    "data",
-    "earnings",
-    "balance sheet",
-    "guidance",
-    "revenue",
-    "outlook",
-    "macro",
-    "inflation",
-    "rates",
-    "fed",
-    "on-chain",
-    "onchain",
-    "whale",
-    "funding rate",
-    "liquidation",
-  ],
-};
-
-const PRIORITY_RULES = [
-  { w: 8, keys: ["etf", "spot etf", "bitcoin etf", "ethereum etf"] },
-  { w: 7, keys: ["sec", "securities and exchange commission"] },
-  {
-    w: 7,
-    keys: [
-      "regulation",
-      "regulatory",
-      "bill",
-      "lawmakers",
-      "clarity act",
-      "market structure",
-    ],
-  },
-  {
-    w: 7,
-    keys: [
-      "earnings",
-      "quarter",
-      "q1",
-      "q2",
-      "q3",
-      "q4",
-      "balance sheet",
-      "guidance",
-      "revenue",
-      "net income",
-    ],
-  },
-  {
-    w: 7,
-    keys: [
-      "institutional",
-      "asset manager",
-      "hedge fund",
-      "pension",
-      "treasury",
-      "corporate",
-      "public company",
-    ],
-  },
-  {
-    w: 6,
-    keys: [
-      "blackrock",
-      "fidelity",
-      "ark",
-      "grayscale",
-      "vanguard",
-      "microstrategy",
-      "coinbase",
-    ],
-  },
-  {
-    w: 6,
-    keys: [
-      "on-chain",
-      "onchain",
-      "glassnode",
-      "cryptoquant",
-      "nansen",
-      "arkham",
-      "whale",
-      "whales",
-      "wallet",
-      "exchange inflow",
-      "exchange outflow",
-    ],
-  },
-  {
-    w: 6,
-    keys: [
-      "liquidation",
-      "liquidations",
-      "funding rate",
-      "open interest",
-      "oi",
-      "perps",
-      "perpetual",
-      "derivatives",
-    ],
-  },
-];
-
-const SOFT_PENALTIES = [
-  { w: -6, keys: ["giveaway", "win", "free", "airdrop"] },
-  { w: -5, keys: ["meme coin", "memecoin"] },
-  { w: -4, keys: ["influencer", "youtuber", "tiktok"] },
-];
 
 function hostnameFromUrl(url) {
   try {
@@ -429,6 +77,18 @@ function hasHardBlockPhrase(article) {
   return false;
 }
 
+function hasCryptoAnchor(article) {
+  const title = normalizeWs(article?.title || "").toLowerCase();
+  const desc = normalizeWs(article?.description || "").toLowerCase();
+  const source = normalizeWs(article?.source?.name || "").toLowerCase();
+  const combined = `${title} ${desc} ${source}`.toLowerCase();
+
+  if (CRYPTO_ANCHOR_REGEXES.some((re) => re.test(combined))) return true;
+  if (CRYPTO_ANCHORS.some((k) => combined.includes(k))) return true;
+
+  return false;
+}
+
 function isLikelySpam(article) {
   const url = article?.url || "";
   const host = hostnameFromUrl(url);
@@ -459,18 +119,14 @@ function isLikelySpam(article) {
   if (NEGATIVE_TEXT_HINTS.some((x) => title.includes(x) || desc.includes(x)))
     return true;
 
+  if (!hasCryptoAnchor(article)) return true;
+
   const positiveHits = POSITIVE_TEXT_HINTS.reduce(
     (n, k) => n + (title.includes(k) || desc.includes(k) ? 1 : 0),
     0
   );
 
-  const negativeHits = NEGATIVE_TEXT_HINTS.reduce(
-    (n, k) => n + (title.includes(k) ? 1 : 0),
-    0
-  );
-
   if (positiveHits === 0) return true;
-  if (negativeHits >= 1 && positiveHits <= 1) return true;
 
   if (source.includes("blog") && positiveHits <= 1) return true;
 
@@ -560,21 +216,21 @@ function dedupeByUrl(list) {
   return out;
 }
 
-async function fetchPage({ apiKey, pageSize, page }) {
+async function fetchPage({ apiKey, pageSize, page, q, searchIn }) {
   const url = "https://newsapi.org/v2/everything";
 
-  const { data } = await axios.get(url, {
-    params: {
-      q: "crypto OR cryptocurrency OR bitcoin OR ethereum OR blockchain OR defi OR stablecoin OR ETF",
-      language: "en",
-      sortBy: "publishedAt",
-      pageSize,
-      page,
-      apiKey,
-    },
-    timeout: 20000,
-  });
+  const params = {
+    q,
+    searchIn: searchIn || "title,description",
+    language: "en",
+    sortBy: "publishedAt",
+    pageSize,
+    page,
+    apiKey,
+    domains: NEWS_DOMAINS_ALLOW.join(","),
+  };
 
+  const { data } = await axios.get(url, { params, timeout: 20000 });
   return Array.isArray(data?.articles) ? data.articles : [];
 }
 
@@ -599,18 +255,25 @@ async function fetchCryptoNews(limit = 5, opts = {}) {
     Math.min(MAX_POOL_SIZE, limit * DEFAULT_POOL_MULT)
   );
 
-  const page1 = await fetchPage({ apiKey, pageSize, page: 1 });
-  let pool = dedupeByUrl(page1);
+  const variants = buildFallbackSearchHints();
 
-  let picked = filterAndSort(pool, limit, slot);
-  if (picked.length) return picked;
+  for (const v of variants) {
+    const q = v.q;
+    const searchIn = v.searchIn || "title,description";
 
-  for (let p = 2; p <= MAX_PAGES; p++) {
-    const next = await fetchPage({ apiKey, pageSize, page: p });
-    pool = dedupeByUrl([...pool, ...next]);
+    const page1 = await fetchPage({ apiKey, pageSize, page: 1, q, searchIn });
+    let pool = dedupeByUrl(page1);
 
-    picked = filterAndSort(pool, limit, slot);
+    let picked = filterAndSort(pool, limit, slot);
     if (picked.length) return picked;
+
+    for (let p = 2; p <= MAX_PAGES; p++) {
+      const next = await fetchPage({ apiKey, pageSize, page: p, q, searchIn });
+      pool = dedupeByUrl([...pool, ...next]);
+
+      picked = filterAndSort(pool, limit, slot);
+      if (picked.length) return picked;
+    }
   }
 
   return [];

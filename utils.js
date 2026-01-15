@@ -1,19 +1,8 @@
 const crypto = require("crypto");
+const MAX_POST_CHARS = Number(process.env.MAX_POST_CHARS || 280);
 
 function normalizeWs(s) {
   return (s || "").replace(/\s+/g, " ").trim();
-}
-
-function shorten(text, maxLen = 220) {
-  const t = normalizeWs(text);
-  if (!t) return "";
-  if (t.length <= maxLen) return t;
-
-  const cut = t.slice(0, Math.max(0, maxLen - 3));
-  const lastSpace = cut.lastIndexOf(" ");
-  const safe = lastSpace > 60 ? cut.slice(0, lastSpace) : cut;
-
-  return safe.trimEnd() + "...";
 }
 
 function splitIntoSentences(text) {
@@ -68,237 +57,6 @@ function takeCleanSentences(text, count = 2) {
     .trim();
 }
 
-const CORE_TAGS = ["#crypto", "#Bitcoin"];
-
-const TAG_POOL = [
-  // Core market vibe
-  "#Markets",
-  "#MarketUpdate",
-  "#CryptoNews",
-  "#BreakingNews",
-  "#Analysis",
-
-  // Regulation / institutions
-  "#Regulation",
-  "#SEC",
-  "#ETF",
-  "#Institutions",
-
-  // Trading / derivatives
-  "#Trading",
-  "#Derivatives",
-  "#Futures",
-  "#Options",
-  "#OpenInterest",
-  "#FundingRates",
-  "#Liquidations",
-
-  // On-chain / flows
-  "#OnChain",
-  "#Whales",
-  "#ExchangeFlows",
-  "#Stablecoins",
-
-  // Macro
-  "#Macro",
-  "#Economy",
-  "#Inflation",
-  "#InterestRates",
-  "#Dollar",
-
-  // Risk / volatility
-  "#Volatility",
-  "#RiskManagement",
-  "#Liquidity",
-
-  // Infra / security
-  "#Security",
-  "#Hacks",
-];
-
-function uniq(arr) {
-  return Array.from(new Set((arr || []).filter(Boolean)));
-}
-
-//*! TODO: Implement more advanced tag extraction using NLP or ML techniques
-
-function extractTagsFromText(text) {
-  const t = (normalizeWs(text) || "").toLowerCase();
-  const out = [];
-
-  const rules = [
-    // Majors
-    { tag: "#Bitcoin", keys: ["bitcoin", " btc", "xbt"] },
-    { tag: "#BTC", keys: [" bitcoin", " btc", "xbt"] },
-    { tag: "#Ethereum", keys: ["ethereum", " eth"] },
-    { tag: "#ETH", keys: [" ethereum", " eth"] },
-    { tag: "#Solana", keys: ["solana", " sol "] },
-    { tag: "#XRP", keys: ["xrp", "ripple"] },
-    { tag: "#BNB", keys: ["bnb", "binance coin"] },
-    { tag: "#Dogecoin", keys: ["dogecoin", " doge"] },
-    { tag: "#Litecoin", keys: ["litecoin", " ltc"] },
-    { tag: "#Cardano", keys: ["cardano", " ada"] },
-    { tag: "#Avalanche", keys: ["avalanche", " avax"] },
-    { tag: "#Polkadot", keys: ["polkadot", " dot"] },
-    { tag: "#Chainlink", keys: ["chainlink", " link"] },
-    { tag: "#TRON", keys: ["tron", " trx"] },
-    { tag: "#TRX", keys: [" tron", " trx"] },
-    { tag: "#TON", keys: ["ton", " the open network", "telegram"] },
-    { tag: "#NEAR", keys: ["near", " near protocol"] },
-    { tag: "#Cosmos", keys: ["cosmos", " atom"] },
-    { tag: "#ATOM", keys: [" cosmos", " atom"] },
-
-    // General
-    { tag: "#Crypto", keys: ["crypto", "cryptocurrency", "digital asset"] },
-    { tag: "#altcoins", keys: ["altcoin", "altcoins"] },
-    { tag: "#Blockchain", keys: ["blockchain", "distributed ledger"] },
-    { tag: "#Web3", keys: ["web3", "web 3"] },
-    { tag: "#CryptoNews", keys: ["breaking", "news", "reportedly"] },
-
-    // DeFi / Onchain
-    { tag: "#DeFi", keys: ["defi", "de-fi", "decentralized finance"] },
-    { tag: "#OnChain", keys: ["on-chain", "onchain"] },
-    { tag: "#OnchainData", keys: ["onchain data", "glassnode", "cryptoquant"] },
-    { tag: "#Yield", keys: ["yield", "apy", "apr"] },
-    { tag: "#YieldFarming", keys: ["yield farming", "farm", "farming"] },
-    { tag: "#Liquidity", keys: ["liquidity", "liquidity pool", "lp tokens"] },
-    { tag: "#Staking", keys: ["staking", "staked", "validator", "restaking"] },
-    { tag: "#Oracles", keys: ["oracle", "oracles"] },
-    { tag: "#Bridges", keys: ["bridge", "bridges", "cross-chain bridge"] },
-    {
-      tag: "#CrossChain",
-      keys: ["cross-chain", "cross chain", "interoperability"],
-    },
-    { tag: "#DAOs", keys: ["dao", "daos"] },
-    { tag: "#Governance", keys: ["governance", "vote", "voting", "proposal"] },
-
-    // Exchanges / infra
-    { tag: "#CEX", keys: ["centralized exchange", "cex"] },
-    { tag: "#DEX", keys: ["dex", "decentralized exchange", "amm"] },
-    { tag: "#Coinbase", keys: ["coinbase", "nasdaq: coin", " ticker coin"] },
-    { tag: "#Binance", keys: ["binance", "cz", "changpeng"] },
-    { tag: "#Kraken", keys: ["kraken"] },
-    { tag: "#Wallet", keys: ["wallet", "metamask", "ledger", "trezor"] },
-    { tag: "#Custody", keys: ["custody", "custodian"] },
-
-    // L2 / scaling / ZK
-    { tag: "#Layer2", keys: ["layer 2", "l2", "rollup", "optimistic rollup"] },
-    { tag: "#Arbitrum", keys: ["arbitrum", " arb"] },
-    { tag: "#Optimism", keys: ["optimism", " op "] },
-    { tag: "#Base", keys: ["base network", " coinbase base", "base chain"] },
-    { tag: "#Polygon", keys: ["polygon", " matic"] },
-    { tag: "#zkSync", keys: ["zksync", " zk sync"] },
-    { tag: "#Starknet", keys: ["starknet", " cairo"] },
-    {
-      tag: "#ZK",
-      keys: ["zero-knowledge", "zero knowledge", "zkp", "zk proof"],
-    },
-    { tag: "#Privacy", keys: ["privacy", "mixer", "tornado", "monero"] },
-
-    // Regulation / macro
-    { tag: "#ETF", keys: ["etf", "spot etf"] },
-    { tag: "#SEC", keys: ["sec", "securities and exchange commission"] },
-    {
-      tag: "#Regulation",
-      keys: ["regulation", "regulatory", "lawmakers", "bill", "clarity act"],
-    },
-    { tag: "#Compliance", keys: ["compliance", "compliant"] },
-    { tag: "#KYC", keys: ["kyc", "know your customer"] },
-    { tag: "#AML", keys: ["aml", "anti-money laundering"] },
-    { tag: "#Macro", keys: ["macro", "recession", "growth", "gdp"] },
-    { tag: "#Fed", keys: ["fed", "fomc", "powell"] },
-    {
-      tag: "#Rates",
-      keys: ["rates", "rate cut", "rate hike", "interest rate"],
-    },
-    { tag: "#Inflation", keys: ["inflation", "cpi"] },
-    { tag: "#Gold", keys: ["gold", "xau"] },
-    {
-      tag: "#Institutional",
-      keys: ["institutional", "hedge fund", "asset manager"],
-    },
-    { tag: "#BlackRock", keys: ["blackrock", "iblk"] },
-    { tag: "#Grayscale", keys: ["grayscale", "gbtc", "ghei"] },
-
-    // Trading / markets
-    { tag: "#Trading", keys: ["trading", "trader", "trade"] },
-    {
-      tag: "#TechnicalAnalysis",
-      keys: ["technical analysis", "ta", "chart", "support", "resistance"],
-    },
-    { tag: "#Futures", keys: ["futures", "perpetual", "perps"] },
-    { tag: "#Options", keys: ["options", "calls", "puts"] },
-    { tag: "#Derivatives", keys: ["derivatives", "open interest", "oi"] },
-    { tag: "#Leverage", keys: ["leverage", "margin"] },
-    { tag: "#Liquidation", keys: ["liquidation", "liquidations", "rekt"] },
-    { tag: "#Whales", keys: ["whale", "whales"] },
-    { tag: "#MarketCap", keys: ["market cap", "marketcap"] },
-
-    // Security
-    { tag: "#Security", keys: ["security", "secure"] },
-    { tag: "#Hacks", keys: ["hack", "hacked", "hacker"] },
-    { tag: "#Exploit", keys: ["exploit", "exploited", "vulnerability"] },
-    { tag: "#BugBounty", keys: ["bug bounty", "bounty"] },
-
-    // NFTs / metaverse / gaming
-    { tag: "#NFT", keys: [" nft", "non-fungible"] },
-    { tag: "#NFTs", keys: ["nfts", "collections"] },
-    { tag: "#Metaverse", keys: ["metaverse"] },
-    { tag: "#Gaming", keys: ["gaming", "game"] },
-    { tag: "#GameFi", keys: ["gamefi"] },
-    { tag: "#SocialFi", keys: ["socialfi"] },
-
-    // Narratives
-    { tag: "#RWA", keys: ["rwa", "real world assets", "tokenization"] },
-    { tag: "#Tokenization", keys: ["tokenization", "tokenised", "tokenized"] },
-    {
-      tag: "#RealWorldAssets",
-      keys: ["real world assets", "real-world assets"],
-    },
-    { tag: "#AI", keys: ["ai", "artificial intelligence"] },
-    { tag: "#AICrypto", keys: ["ai crypto", "ai token"] },
-    { tag: "#DePIN", keys: ["depin", "de-pin", "physical infrastructure"] },
-
-    // Memes
-    { tag: "#Memecoin", keys: ["memecoin", "meme coin"] },
-    { tag: "#ShibaInu", keys: ["shiba", "shib"] },
-    { tag: "#Pepe", keys: ["pepe"] },
-
-    // Protocols (DeFi bluechips)
-    { tag: "#Uniswap", keys: ["uniswap", " uni "] },
-    { tag: "#Aave", keys: ["aave"] },
-    { tag: "#MakerDAO", keys: ["makerdao", "maker", " dai "] },
-    { tag: "#Compound", keys: ["compound", " comp "] },
-    { tag: "#SushiSwap", keys: ["sushiswap", "sushi"] },
-    { tag: "#Curve", keys: ["curve", " crv "] },
-
-    // Launch / airdrops
-    { tag: "#Airdrop", keys: ["airdrop", "air drop"] },
-    { tag: "#Launchpad", keys: ["launchpad"] },
-    { tag: "#IDO", keys: ["ido"] },
-    { tag: "#IEO", keys: ["ieo"] },
-    { tag: "#ICOs", keys: ["ico", "icos"] },
-  ];
-
-  for (const r of rules) {
-    if (r.keys.some((k) => t.includes(k))) out.push(r.tag);
-  }
-
-  return uniq(out);
-}
-
-function pickRandomUnique(arr, count, seedStr = "") {
-  const list = [...(arr || [])];
-  if (list.length <= count) return list;
-
-  const seed = crypto.createHash("sha256").update(String(seedStr)).digest();
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = seed[i % seed.length] % (i + 1);
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list.slice(0, count);
-}
-
 function extractSourceLabel(article) {
   const name = normalizeWs(article?.source?.name || "");
   if (name) return name;
@@ -312,82 +70,819 @@ function extractSourceLabel(article) {
   }
 }
 
-function buildHashtagsFromContent({
-  title = "",
-  description = "",
-  url = "",
-  total = 6,
-} = {}) {
-  const core = [...CORE_TAGS];
+function hostnameFromUrl(url) {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
 
-  const fromTextAll = extractTagsFromText(`${title} ${description}`);
-  const fromText = fromTextAll.filter((x) => !core.includes(x));
+function isJunkLine(s) {
+  const t = normalizeWs(s || "");
+  if (!t) return true;
 
-  const needAfterCore = Math.max(0, total - core.length);
-  const pickedFromText = fromText.slice(0, needAfterCore);
+  if (t.length <= 20 && /(inc\.?|ltd\.?|llc|corp\.?|plc|group)$/i.test(t))
+    return true;
 
-  const used = uniq([...core, ...pickedFromText]);
-  const remaining = Math.max(0, total - used.length);
+  if (t.split(" ").length <= 3 && !/[.!?]/.test(t)) return true;
 
-  let pickedFromPool = [];
+  if (!t.includes(" ") && t.length <= 18) return true;
 
-  if (remaining > 0) {
-    const poolCandidates = TAG_POOL.filter((x) => !used.includes(x));
-    pickedFromPool = pickRandomUnique(
-      poolCandidates,
-      remaining,
-      url || title || description
-    );
+  return false;
+}
+
+function seedBytes(seedStr) {
+  return crypto
+    .createHash("sha256")
+    .update(String(seedStr || ""), "utf8")
+    .digest();
+}
+
+function seedByte(seedStr, idx = 0) {
+  const b = seedBytes(seedStr);
+  return b[idx % b.length];
+}
+
+function pickDeterministic(list, seedStr, idx = 0) {
+  const arr = Array.isArray(list) ? list.filter(Boolean) : [];
+  if (!arr.length) return "";
+  const b = seedByte(seedStr, idx);
+  return arr[b % arr.length];
+}
+
+const HARD_BLOCK_HOSTS = [
+  "pypi.org",
+  "www.pypi.org",
+  "npmjs.com",
+  "www.npmjs.com",
+  "github.com",
+  "www.github.com",
+  "docs.python.org",
+  "readthedocs.io",
+  "medium.com",
+];
+
+const DEV_CONTENT_KEYS = [
+  "pypi",
+  "npm",
+  "package",
+  "packages",
+  "library",
+  "sdk",
+  "api reference",
+  "documentation",
+  "docs",
+  "release",
+  "released",
+  "version",
+  "changelog",
+  "readme",
+  "installation",
+  "pip install",
+  "requirements.txt",
+];
+
+const HARD_BLOCK_PHRASES = [
+  "thought experiment",
+  "in this essay",
+  "this essay",
+  "op-ed",
+  "op ed",
+  "opinion",
+  "editorial",
+  "game theory",
+  "buddhist",
+  "spiritual",
+  "philosoph",
+  "material sufficiency",
+];
+
+const SOURCE_BLOCK_HINTS = ["resilience", "cryptonews", "medium"];
+
+const ENTERTAINMENT_BLOCK_HINTS = [
+  "golden globes",
+  "oscars",
+  "grammys",
+  "diCaprio",
+  "leonardo",
+  "lip reader",
+  "viral",
+  "celebrity",
+  "theories",
+  "boredpanda",
+];
+
+const NON_CRYPTO_FINANCE_BLOCK_HINTS = [
+  "stock exchange",
+  "athens stock exchange",
+  "general index",
+  "banking signature",
+  "bps",
+  "basis points",
+  "g-sec",
+  "gsec",
+  "g sec",
+  "gilts",
+  "bunds",
+  "government bonds",
+  "sovereign bonds",
+];
+
+const CRYPTO_ANCHORS_STRICT = [
+  "crypto",
+  "cryptocurrency",
+  "digital asset",
+  "bitcoin",
+  "btc",
+  "ethereum",
+  "eth",
+  "solana",
+  "defi",
+  "stablecoin",
+  "usdc",
+  "usdt",
+  "blockchain",
+  "web3",
+  "token",
+  "airdrop",
+  "on-chain",
+  "onchain",
+  "wallet",
+  "staking",
+  "validator",
+  "tvl",
+  "gas",
+  "fees",
+  "etf",
+  "spot etf",
+  "dex",
+  "cex",
+  "layer 2",
+  "l2",
+];
+
+const CRYPTO_BRAND_ANCHORS = [
+  "coinbase",
+  "binance",
+  "kraken",
+  "okx",
+  "bybit",
+  "bitstamp",
+  "gemini",
+  "grayscale",
+  "blackrock",
+  "fidelity",
+  "microstrategy",
+];
+
+const STRONG_CRYPTO_KEYS = [
+  "bitcoin",
+  "btc",
+  "ethereum",
+  "eth",
+  "solana",
+  "defi",
+  "stablecoin",
+  "usdc",
+  "usdt",
+  "etf",
+  "spot etf",
+  "binance",
+  "coinbase",
+  "kraken",
+  "on-chain",
+  "onchain",
+  "tvl",
+  "gas",
+  "fees",
+  "staking",
+  "custody",
+  "wallet",
+  "layer 2",
+  "l2",
+  "airdrop",
+  "token",
+  "tokenization",
+  "mica",
+  "esma",
+  "consob",
+  "market structure",
+  "stablecoin bill",
+  "crypto bill",
+  "crypto regulation",
+  "regulatory clarity",
+];
+
+const GEO_CYBER_KEYS = [
+  "un sanctions",
+  "united nations",
+  "dprk",
+  "democratic people's republic of korea",
+  "north korea",
+  "it worker",
+  "it workers",
+  "cyber",
+  "cybersecurity",
+  "espionage",
+  "evasion",
+  "multilateral sanctions monitoring team",
+  "msmt",
+  "globalsecurity.org",
+];
+
+const CRIME_SCAM_KEYS = [
+  "kidnap",
+  "kidnapping",
+  "abduction",
+  "ransom",
+  "wrench attack",
+  "robbery",
+  "scam",
+  "scams",
+  "fraud",
+  "ponzi",
+  "job scam",
+  "job scams",
+  "human trafficking",
+  "trafficking",
+  "extradition",
+  "bust",
+  "arrested",
+  "arrest",
+  "police",
+];
+
+function looksLikeDevContent(title, desc) {
+  const t = `${title || ""} ${desc || ""}`.toLowerCase();
+  return DEV_CONTENT_KEYS.some((k) => t.includes(k));
+}
+
+function isCryptoRelevant({ title, desc, source, url }) {
+  const tt = `${title || ""} ${desc || ""} ${source || ""} ${
+    url || ""
+  }`.toLowerCase();
+
+  const host = hostnameFromUrl(url);
+  if (host && HARD_BLOCK_HOSTS.includes(host)) return false;
+
+  if (HARD_BLOCK_PHRASES.some((p) => tt.includes(p))) return false;
+
+  if (SOURCE_BLOCK_HINTS.some((p) => (source || "").toLowerCase().includes(p)))
+    return false;
+
+  if (looksLikeDevContent(title, desc)) return false;
+
+  if (ENTERTAINMENT_BLOCK_HINTS.some((k) => tt.includes(k))) return false;
+
+  const hasTicker = /\$[A-Z]{2,10}\b/.test(`${title || ""} ${desc || ""}`);
+  const hasStrictAnchor = CRYPTO_ANCHORS_STRICT.some((k) => tt.includes(k));
+  const hasBrandAnchor = CRYPTO_BRAND_ANCHORS.some((k) => tt.includes(k));
+
+  if (!hasStrictAnchor && !hasBrandAnchor && !hasTicker) return false;
+
+  const hasStrongCrypto = STRONG_CRYPTO_KEYS.some((k) => tt.includes(k));
+  if (!hasStrongCrypto && !hasTicker) return false;
+
+  if (!hasStrictAnchor && !hasTicker) {
+    if (tt.includes("stock exchange") || tt.includes("exchange:")) return false;
   }
 
-  const finalTags = uniq([...used, ...pickedFromPool]).slice(0, total);
+  if (NON_CRYPTO_FINANCE_BLOCK_HINTS.some((k) => tt.includes(k))) {
+    if (!hasStrictAnchor && !hasTicker) return false;
+  }
 
-  console.log("=== TAG DEBUG ===");
-  console.log("Title:", title);
-  console.log("From CORE:", core);
-  console.log("From TEXT:", pickedFromText);
-  console.log("From POOL:", pickedFromPool);
-  console.log("FINAL TAGS:", finalTags);
-  console.log("=================\n");
+  const hasGeoCyber = GEO_CYBER_KEYS.some((k) => tt.includes(k));
+  if (hasGeoCyber) return false;
 
-  return finalTags.join(" ");
+  const hasCrimeScam = CRIME_SCAM_KEYS.some((k) => tt.includes(k));
+  if (hasCrimeScam) return false;
+
+  return true;
+}
+
+function softenRepeatedTickers(text, { maxDollarPerSymbol = 2 } = {}) {
+  const counts = Object.create(null);
+
+  return (text || "").replace(/\$([A-Z]{2,10})\b/g, (full, sym) => {
+    const k = sym;
+    counts[k] = (counts[k] || 0) + 1;
+
+    if (counts[k] <= maxDollarPerSymbol) return full;
+    return sym;
+  });
+}
+
+function applyTickerTransform(text) {
+  let s = normalizeWs(text || "");
+  if (!s) return s;
+
+  const existingTickerCount = (s.match(/\$[A-Z]{2,10}\b/g) || []).length;
+  const cap = existingTickerCount >= 3;
+
+  const ALWAYS_ALLOW = new Set(["$BTC", "$ETH", "$SOL", "$USDC", "$USDT"]);
+
+  const ALTS = [
+    "ACA",
+    "ADA",
+    "AEVO",
+    "AGIX",
+    "ALGO",
+    "ALT",
+    "APT",
+    "AR",
+    "ARB",
+    "ARKM",
+    "ATOM",
+    "AVAX",
+    "AXS",
+    "BADGER",
+    "BAL",
+    "BAND",
+    "BAT",
+    "BEAM",
+    "BGB",
+    "BICO",
+    "BLUR",
+    "BNB",
+    "BNT",
+    "BONK",
+    "BOME",
+    "BTRST",
+    "C98",
+    "CELO",
+    "CELR",
+    "CFX",
+    "CHZ",
+    "CKB",
+    "COMP",
+    "CRV",
+    "CTSI",
+    "CVX",
+    "DOGE",
+    "DOT",
+    "DYDX",
+    "EGLD",
+    "ENA",
+    "ENS",
+    "ETC",
+    "FET",
+    "FIL",
+    "FLOW",
+    "FLUX",
+    "FTM",
+    "GALA",
+    "GAS",
+    "GRT",
+    "GMX",
+    "HBAR",
+    "HNT",
+    "ICP",
+    "ID",
+    "IMX",
+    "INJ",
+    "IO",
+    "IOTA",
+    "JTO",
+    "JUP",
+    "KAS",
+    "KAVA",
+    "KEY",
+    "KNC",
+    "LDO",
+    "LINK",
+    "LPT",
+    "LRC",
+    "LTC",
+    "MANA",
+    "MKR",
+    "NEAR",
+    "OP",
+    "ORDI",
+    "PENDLE",
+    "PEPE",
+    "POL",
+    "PYTH",
+    "RAY",
+    "RENDER",
+    "RNDR",
+    "RUNE",
+    "SEI",
+    "SNX",
+    "SUI",
+    "SUSHI",
+    "TAO",
+    "TIA",
+    "TRX",
+    "TON",
+    "UNI",
+    "WIF",
+    "XLM",
+    "XMR",
+    "XRP",
+    "ZEC",
+    "ZK",
+  ];
+
+  const ALT_RE = new RegExp(`(?<!\\$)\\b(${ALTS.join("|")})\\b`, "g");
+
+  const rules = [
+    { re: /\bbitcoin\b/gi, rep: "$BTC" },
+    { re: /\bethereum\b/gi, rep: "$ETH" },
+    { re: /\bether\b/gi, rep: "$ETH" },
+    { re: /\bsolana\b/gi, rep: "$SOL" },
+    { re: /\bchainlink\b/gi, rep: "$LINK" },
+
+    { re: /\busdc\b/gi, rep: "$USDC" },
+    { re: /\busdt\b/gi, rep: "$USDT" },
+
+    { re: /(?<!\$)\bBTC\b/g, rep: "$BTC" },
+    { re: /(?<!\$)\bETH\b/g, rep: "$ETH" },
+    { re: /(?<!\$)\bSOL\b/g, rep: "$SOL" },
+    { re: /(?<!\$)\bLINK\b/g, rep: "$LINK" },
+    { re: /(?<!\$)\bUSDC\b/g, rep: "$USDC" },
+    { re: /(?<!\$)\bUSDT\b/g, rep: "$USDT" },
+
+    { re: /\bton\b/gi, rep: "$TON" },
+    { re: /(?<!\$)\bTON\b/g, rep: "$TON" },
+  ];
+
+  const before = s;
+
+  for (const r of rules) {
+    if (cap && !ALWAYS_ALLOW.has(r.rep) && !["$TON", "$LINK"].includes(r.rep))
+      continue;
+    s = s.replace(r.re, r.rep);
+  }
+
+  if (!cap) {
+    s = s.replace(ALT_RE, (_m, sym) => `$${sym}`);
+  }
+
+  s = s.replace(/\ba\s+\$TON\s+of\b/gi, "a ton of");
+  s = s.replace(/\bA\s+\$TON\s+of\b/g, "A ton of");
+
+  s = s.replace(/\$\$+/g, "$");
+  s = s.replace(/^(\$[A-Z]{2,10})\s*:\s+/g, "$1 ");
+
+  s = softenRepeatedTickers(s, { maxDollarPerSymbol: 2 });
+
+  if (s.length > before.length + 80) return before;
+  return s;
+}
+
+function detectSignals(article) {
+  const title = normalizeWs(article?.title || "");
+  const desc = normalizeWs(article?.description || "");
+  const url = normalizeWs(article?.url || "");
+  const src = normalizeWs(article?.source?.name || "");
+
+  const t = `${title} ${desc} ${src}`.toLowerCase();
+
+  const hasNumbers = /\b\d{2,}(\.\d+)?\b/.test(t);
+  const hasPct = /(\d+(\.\d+)?)\s*%/.test(t);
+  const hasMoney =
+    /\$\s?\d/.test(t) || /\b(billion|million|trillion|bn|m)\b/.test(t);
+
+  const isBreakingish =
+    t.includes("breaking") ||
+    t.includes("just in") ||
+    t.includes("now") ||
+    t.includes("today") ||
+    t.includes("minutes ago") ||
+    t.includes("developing");
+
+  const isUpdateish =
+    t.includes("update") ||
+    t.includes("latest") ||
+    t.includes("record") ||
+    t.includes("hits") ||
+    t.includes("surged") ||
+    t.includes("plunged") ||
+    t.includes("all-time") ||
+    t.includes("all time") ||
+    t.includes("reaches") ||
+    t.includes("reached");
+
+  const isETF =
+    t.includes("etf") ||
+    t.includes("blackrock") ||
+    t.includes("fidelity") ||
+    t.includes("bitwise") ||
+    t.includes("grayscale") ||
+    t.includes("nyse") ||
+    t.includes("listing") ||
+    t.includes("registration") ||
+    t.includes("approval") ||
+    t.includes("approved");
+
+  const isReg =
+    t.includes("sec") ||
+    t.includes("cftc") ||
+    t.includes("doj") ||
+    t.includes("treasury") ||
+    t.includes("lawmakers") ||
+    t.includes("bill") ||
+    t.includes("regulation") ||
+    t.includes("regulatory") ||
+    t.includes("stablecoin") ||
+    t.includes("compliance") ||
+    t.includes("kyc") ||
+    t.includes("aml") ||
+    t.includes("debank") ||
+    t.includes("bank secrecy act") ||
+    t.includes("bsa") ||
+    t.includes("mica") ||
+    t.includes("esma");
+
+  const isSecurity =
+    t.includes("hack") ||
+    t.includes("hacked") ||
+    t.includes("exploit") ||
+    t.includes("breach") ||
+    t.includes("stolen") ||
+    t.includes("drained") ||
+    t.includes("vulnerability") ||
+    t.includes("suspended") ||
+    t.includes("halted");
+
+  const isMarket =
+    t.includes("liquidation") ||
+    t.includes("liquidations") ||
+    t.includes("open interest") ||
+    t.includes("funding") ||
+    t.includes("perps") ||
+    t.includes("futures") ||
+    t.includes("options") ||
+    t.includes("short") ||
+    t.includes("long") ||
+    t.includes("volatility") ||
+    t.includes("positioning") ||
+    t.includes("leverage") ||
+    t.includes("rate cut") ||
+    t.includes("rate hike") ||
+    t.includes("fed");
+
+  const isFlows =
+    t.includes("inflow") ||
+    t.includes("outflow") ||
+    t.includes("flows") ||
+    t.includes("minted") ||
+    t.includes("burned") ||
+    t.includes("issuance") ||
+    t.includes("redemption") ||
+    t.includes("reserves") ||
+    t.includes("m2") ||
+    t.includes("money supply") ||
+    t.includes("liquidity");
+
+  const isOnchain =
+    t.includes("on-chain") ||
+    t.includes("onchain") ||
+    t.includes("wallet") ||
+    t.includes("addresses") ||
+    t.includes("active address") ||
+    t.includes("transactions") ||
+    t.includes("tvl") ||
+    t.includes("fees");
+
+  const isAdoption =
+    t.includes("adoption") ||
+    t.includes("partnership") ||
+    t.includes("partners with") ||
+    t.includes("teams with") ||
+    t.includes("integrates") ||
+    t.includes("integration") ||
+    t.includes("public company") ||
+    t.includes("institutional") ||
+    t.includes("treasury strategy") ||
+    t.includes("treasury strategies");
+
+  const isUS =
+    t.includes("u.s.") ||
+    t.includes("us ") ||
+    t.includes("usa") ||
+    t.includes("new york") ||
+    t.includes("nyse") ||
+    t.includes("congress") ||
+    t.includes("senate");
+
+  const isEU =
+    t.includes("eu ") ||
+    t.includes("europe") ||
+    t.includes("mica") ||
+    t.includes("esma") ||
+    t.includes("european");
+
+  const isAsia =
+    t.includes("china") ||
+    t.includes("hong kong") ||
+    t.includes("japan") ||
+    t.includes("korea") ||
+    t.includes("singapore") ||
+    t.includes("pakistan") ||
+    t.includes("india");
+
+  return {
+    title,
+    desc,
+    url,
+    src,
+    t,
+    hasNumbers,
+    hasPct,
+    hasMoney,
+    isBreakingish,
+    isUpdateish,
+    isETF,
+    isReg,
+    isSecurity,
+    isMarket,
+    isFlows,
+    isOnchain,
+    isAdoption,
+    isUS,
+    isEU,
+    isAsia,
+  };
+}
+
+function buildPrefixFromArticle(article) {
+  const s = detectSignals(article);
+  const seedStr = s.url || s.title || s.src || "seed";
+
+  let geo = "";
+  const geoRoll = seedByte(seedStr, 9) % 6;
+  if (geoRoll === 0) {
+    if (s.isUS) geo = "🇺🇸 ";
+    else if (s.isEU) geo = "🇪🇺 ";
+    else if (s.isAsia) geo = "🌏 ";
+  }
+
+  const pools = [];
+
+  if (s.isSecurity) pools.push(["SECURITY:", "ALERT:"]);
+  if (s.isETF) pools.push(["ETF:", "LISTING:"]);
+  if (s.isReg) pools.push(["REG:", "RULES:", "POLICY:"]);
+  if (s.isMarket) pools.push(["MARKET:", "POSITIONING:", "DERIVS:"]);
+  if (!s.isETF && s.isFlows) pools.push(["FLOWS:", "LIQUIDITY:", "SUPPLY:"]);
+  if (s.isOnchain) pools.push(["ON-CHAIN:", "METRICS:", "NETWORK:"]);
+  if (s.isAdoption) pools.push(["ADOPTION:", "PARTNERSHIP:", "INTEGRATION:"]);
+
+  if (s.isBreakingish) pools.push(["JUST IN:", "BREAKING:", "NOW:"]);
+  else if (s.isUpdateish) pools.push(["UPDATE:", "LATEST:", "DEVELOPING:"]);
+  else if (s.hasNumbers && (s.hasPct || s.hasMoney))
+    pools.push(["BIG:", "DATA:", "STATS:"]);
+  else if (s.hasNumbers) pools.push(["DATA:", "STATS:"]);
+  else pools.push(["HEADLINE:", "HEADLINE:", "UPDATE:", "HEADLINE:"]);
+
+  const label = pickDeterministic(pools.flat(), seedStr, 0);
+
+  const emojiMap = {
+    "SECURITY:": "🚨 ",
+    "ALERT:": "🚨 ",
+    "ETF:": "🟠 ",
+    "LISTING:": "🟠 ",
+    "REG:": "⚖️ ",
+    "RULES:": "📜 ",
+    "POLICY:": "🏛️ ",
+    "MARKET:": "📊 ",
+    "POSITIONING:": "🧭 ",
+    "DERIVS:": "📈 ",
+    "FLOWS:": "💧 ",
+    "LIQUIDITY:": "🏦 ",
+    "SUPPLY:": "🧾 ",
+    "ON-CHAIN:": "⛓️ ",
+    "METRICS:": "📡 ",
+    "NETWORK:": "🧩 ",
+    "ADOPTION:": "🔥 ",
+    "PARTNERSHIP:": "🤝 ",
+    "INTEGRATION:": "🏗️ ",
+    "JUST IN:": "⚡️ ",
+    "BREAKING:": "🟠 ",
+    "NOW:": "🚨 ",
+    "UPDATE:": "🚨 ",
+    "LATEST:": "🟡 ",
+    "DEVELOPING:": "🔁 ",
+    "BIG:": "🔥 ",
+    "DATA:": "📌 ",
+    "STATS:": "📍 ",
+    "HEADLINE:": "🗞️ ",
+  };
+
+  const emoji = emojiMap[label] || "🗞️ ";
+  return `${geo}${emoji}${label}`;
+}
+
+function addPrefixToTitle(prefix, title) {
+  const t = normalizeWs(title || "");
+  if (!t) return "";
+  if (/^[A-Z]{2,}\s*:\s+/.test(t)) return t;
+  if (/^[^a-zA-Z0-9]+\s*[A-Z]{2,}\s*:\s+/.test(t)) return t;
+  return `${prefix} ${t}`;
 }
 
 function buildDirectTweetFromArticle(article) {
-  const title = normalizeWs(article?.title || "");
+  const rawTitle = normalizeWs(article?.title || "");
   const rawDesc = article?.description || "";
-  const description = takeCleanSentences(rawDesc, 2);
   const url = normalizeWs(article?.url || "");
-
-  const hashtags = buildHashtagsFromContent({
-    title,
-    description,
-    url,
-    total: 6,
-  });
-
   const sourceLabel = extractSourceLabel(article);
+  const cleanedDesc = cleanDescription(rawDesc);
 
-  const lines = [];
-  if (title) lines.push(title);
-  if (description) lines.push("", description);
+  const ok = isCryptoRelevant({
+    title: rawTitle,
+    desc: cleanedDesc,
+    source: sourceLabel,
+    url,
+  });
+  if (!ok) return "";
 
-  if (sourceLabel) lines.push("", `Source: ${sourceLabel}`);
+  const prefix = buildPrefixFromArticle(article);
 
-  if (hashtags) lines.push("", hashtags);
+  let title = applyTickerTransform(rawTitle);
 
-  return lines.join("\n").trim();
+  const wordCount = (title.match(/[A-Za-z]{2,}/g) || []).length;
+  if (wordCount > 40) return "";
+
+  const titleLine = addPrefixToTitle(prefix, title);
+  if (!titleLine) return "";
+
+  const descTicked = applyTickerTransform(cleanedDesc);
+
+  const description = takeCleanSentences(descTicked, 1);
+  const hasDesc = description && !isJunkLine(description);
+
+  const viaStyle = seedByte(url || rawTitle, 7) % 3;
+  const sourceLine = sourceLabel
+    ? viaStyle === 0
+      ? `via ${sourceLabel}`
+      : `— ${sourceLabel}`
+    : "";
+
+  const parts = [];
+  parts.push(titleLine);
+  if (hasDesc) parts.push("", description);
+  if (sourceLine) parts.push("", sourceLine);
+
+  let out = parts.join("\n").trim();
+  if (!out) return "";
+  const FAILSAFE_LIMIT = 280;
+
+  if (out.length <= FAILSAFE_LIMIT) {
+    if (out.length > MAX_POST_CHARS) return "";
+    return out;
+  }
+
+  if (sourceLine) {
+    const p1 = [];
+    p1.push(titleLine);
+    if (hasDesc) p1.push("", description);
+    out = p1.join("\n").trim();
+
+    if (out && out.length <= FAILSAFE_LIMIT) {
+      if (out.length > MAX_POST_CHARS) return "";
+      return out;
+    }
+  }
+
+  out = titleLine.trim();
+  if (out && out.length <= FAILSAFE_LIMIT) {
+    if (out.length > MAX_POST_CHARS) return "";
+    return out;
+  }
+
+  return "";
+}
+
+function buildFallbackSearchHints() {
+  return [
+    {
+      q: "(bitcoin OR btc OR ethereum OR eth OR solana OR stablecoin OR usdc OR usdt OR defi OR on-chain OR blockchain OR crypto OR cryptocurrency OR etf OR coinbase OR binance OR kraken OR dex OR cex)",
+      searchIn: "title,description",
+    },
+    {
+      q: "(crypto OR cryptocurrency OR blockchain OR web3) AND (bitcoin OR btc OR ethereum OR eth OR stablecoin OR defi OR etf OR on-chain OR wallet OR staking)",
+      searchIn: "title,description",
+    },
+    {
+      q:
+        "(bitcoin OR btc OR ethereum OR eth OR solana OR stablecoin OR usdc OR usdt OR defi OR blockchain OR crypto OR cryptocurrency OR etf OR coinbase OR binance OR kraken) " +
+        ' -pypi -npm -package -packages -library -sdk -api -release -version -changelog -documentation -stock -"stock exchange" -golden -globes -diCaprio',
+      searchIn: "title,description",
+    },
+  ];
 }
 
 module.exports = {
   normalizeWs,
-  shorten,
   splitIntoSentences,
   cleanDescription,
   takeCleanSentences,
-  extractTagsFromText,
-  buildHashtagsFromContent,
+  extractSourceLabel,
+  hostnameFromUrl,
+  applyTickerTransform,
+  buildPrefixFromArticle,
+  addPrefixToTitle,
   buildDirectTweetFromArticle,
-  CORE_TAGS,
-  TAG_POOL,
+  buildFallbackSearchHints,
 };

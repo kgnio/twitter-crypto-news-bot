@@ -105,10 +105,11 @@ async function main() {
       if (hasTweetedUrl(a.url)) continue;
 
       const imageUrl = pickImageUrl(a);
-      if (!imageUrl) continue;
+      if (!imageUrl && !PREVIEW_ONLY) continue;
       if (badImageUrls.has(imageUrl)) continue;
 
       const tweetText = buildDirectTweetFromArticle(a);
+      if (!tweetText) continue;
       const h = hashText(tweetText);
 
       if (hasTweetedHash(h)) {
