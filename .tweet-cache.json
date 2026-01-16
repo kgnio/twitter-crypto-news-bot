@@ -3,13 +3,23 @@
     "https://www.coindesk.com/markets/2026/01/13/bitcoin-rose-above-usd92-000-as-blackrock-etf-moved-usd300-million-to-coinbase-prime": 1768397404345,
     "https://cointelegraph.com/news/senate-crypto-market-structure-stablecoin-rewards-draft": 1768399150404,
     "https://cointelegraph.com/news/fitch-warns-bitcoin-backed-securities-market-value-risk": 1768404604324,
-    "https://decrypt.co/354411/crypto-bill-draft-grants-xrp-solana-and-dogecoin-same-legal-status-as-bitcoin": 1768419004511
+    "https://decrypt.co/354411/crypto-bill-draft-grants-xrp-solana-and-dogecoin-same-legal-status-as-bitcoin": 1768419004511,
+    "https://cointelegraph.com/news/tokenized-gold-drives-rwa-growth-2025": 1768483805028,
+    "https://cointelegraph.com/news/franklin-templeton-money-market-funds-stablecoin-reserves": 1768491003716,
+    "https://decrypt.co/354505/bitcoin-two-month-high-cpi-steadies-short-covering-accelerates": 1768505403746,
+    "https://cointelegraph.com/news/republicans-claims-market-structure-bill-industry-interests": 1768550413104,
+    "https://cointelegraph.com/news/crypto-market-slide-hits-ark-etfs-coinbase-roblox-drag": 1768570211502
   },
   "tweetedHashes": {
     "8d1327edb43ea1d13b4eeca2ac7030de41784a950add08f1f4562d19ec58e194": 1768397404345,
     "efdc4e4a00a82010eb4cfae8ccb91c251a1fcbab646115fbd251a03185222d9b": 1768399150404,
     "da501414ab294a78857cd5571e8bd4b53078cd1bf1f81f9720712178d0b203f8": 1768404604324,
-    "66c9c2c46f41daccab417d617fe08b09c39da0eb05afa616f9865511e2e349f3": 1768419004511
+    "66c9c2c46f41daccab417d617fe08b09c39da0eb05afa616f9865511e2e349f3": 1768419004511,
+    "6610d4f85e1ddf81c3e2c053b2c367b558571dc12af1ae909765d899b7f37f95": 1768483805028,
+    "99ee2708fbdd69c0c3dc5329ba020c1ad80bc69b80be9c8bebc9083704a38a13": 1768491003716,
+    "f873393301687e3296510b976450e84ed04d743ef276e4101d51f056441c18c2": 1768505403746,
+    "0c8ec632a435f0e8ab01d415696fb21d7d6689ceff42e2900ea5321bf6b0c21c": 1768550413104,
+    "bec99cd7555461caedfcf8dbb94829094169d1656b96fa693bc9de6693720a8b": 1768570211502
   },
   "rateLimitedUntil": null
 }
