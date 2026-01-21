@@ -19,7 +19,9 @@
     "https://cointelegraph.com/news/clarity-act-fight-stablecoin-yields-defi": 1768764655856,
     "https://www.coindesk.com/markets/2026/01/19/here-is-why-usd1-2-billion-bitcoin-etf-inflow-is-a-new-bullish-signal": 1768851003888,
     "https://www.dlnews.com/articles/markets/coinbase-denies-white-house-split-claims-as-clarity-act-divisions-deepen/": 1768937404852,
-    "https://decrypt.co/354996/digital-asset-funds-drew-in-2-17b-last-week-highest-level-in-three-months": 1768944105616
+    "https://decrypt.co/354996/digital-asset-funds-drew-in-2-17b-last-week-highest-level-in-three-months": 1768944105616,
+    "https://cointelegraph.com/news/bitcoin-institutional-demand-remains-strong-cryptoquant-ceo": 1768982405912,
+    "https://cryptobriefing.com/dormant-bitcoin-whale-wakes-up/": 1769002208279
   },
   "tweetedHashes": {
     "8d1327edb43ea1d13b4eeca2ac7030de41784a950add08f1f4562d19ec58e194": 1768397404345,
@@ -41,7 +43,9 @@
     "b8997da06557d53459bc82cb65bfa2d4758248b4f8235c0675af017385cb4ab8": 1768764655856,
     "8806f26cb14ac9f4e87b42c42381cef86f32ed5a1cdfbe736469f9631d9bce17": 1768851003888,
     "e65a43e25fbdb991d56f8f958163a5cccc5fa94dd6a410b1d521858073e6bcf1": 1768937404852,
-    "5907adfebb7d5a99e131f144df98bdbbc10402b709fa0e5a6d8f3f0543015ba0": 1768944105616
+    "5907adfebb7d5a99e131f144df98bdbbc10402b709fa0e5a6d8f3f0543015ba0": 1768944105616,
+
+    "77bc8ee4032e2ce0fb97afe3aa4c6032fdf077c3ed762168bb97cb713a0e6a2a": 1769002208279
   },
   "rateLimitedUntil": null
 }
