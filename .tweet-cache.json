@@ -26,7 +26,8 @@
     "https://cointelegraph.com/news/solana-slips-below-130-but-onchain-data-suggests-sol-remains-bullish": 1769023805037,
     "https://cointelegraph.com/news/bitcoin-delaware-life-retirement-annuity-portfolio": 1769068804285,
     "https://cointelegraph.com/news/spot-bitcoin-ether-etfs-heavy-outflows-macro-uncertainty": 1769088604285,
-    "https://cointelegraph.com/news/sec-crypto-task-force-receives-new-requests": 1769095804141
+    "https://cointelegraph.com/news/sec-crypto-task-force-receives-new-requests": 1769095804141,
+    "https://cointelegraph.com/news/chainlink-brings-24-5-us-equities-data-onchain-stocks-etfs": 1769110204752
   },
   "tweetedHashes": {
     "8d1327edb43ea1d13b4eeca2ac7030de41784a950add08f1f4562d19ec58e194": 1768397404345,
@@ -54,7 +55,8 @@
     "3b117a1950b312df268b32ba71836daa754dae76d452dc6fa97194bbd95cb11b": 1769023805037,
     "0505055cac317d5288442621b06e74fcb8d42ec10bab8aa5ee5fdd98704f40d8": 1769068804285,
     "81337acaaddc48aae97ff071ba5a0c397a0f9fe68964ea647686204132fc8034": 1769088604285,
-    "19b39ebe6dc9aee95d3b3b63f4540eafe307649b3daa678309196e32b5a8c351": 1769095804141
+    "19b39ebe6dc9aee95d3b3b63f4540eafe307649b3daa678309196e32b5a8c351": 1769095804141,
+    "005a4f73398ce576830f71e3352d41f7d56b88d508911c1785a475072d48cb10": 1769110204752
   },
   "rateLimitedUntil": null
 }
