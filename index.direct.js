@@ -77,7 +77,7 @@ async function main() {
     console.log("Bot started (direct single-post mode). Slot:", SLOT);
 
     const now = Date.now();
-    const lockedUntil = getRateLimitedUntil();
+    const lockedUntil = await getRateLimitedUntil();
 
     if (lockedUntil && now < lockedUntil) {
       const d = new Date(lockedUntil).toISOString();
@@ -85,7 +85,7 @@ async function main() {
       return;
     }
     if (lockedUntil && now >= lockedUntil) {
-      clearRateLimitedUntil();
+      await clearRateLimitedUntil();
     }
 
     if (PREVIEW_ONLY) {
@@ -102,18 +102,34 @@ async function main() {
 
     for (const a of articles) {
       if (!a?.title || !a?.url) continue;
-      if (hasTweetedUrl(a.url)) continue;
+
+      if (await hasTweetedUrl(a.url)) continue;
 
       const imageUrl = pickImageUrl(a);
-      if (!imageUrl && !PREVIEW_ONLY) continue;
-      if (badImageUrls.has(imageUrl)) continue;
+
+      if (!imageUrl && !PREVIEW_ONLY) {
+        continue;
+      }
+
+      if (imageUrl && badImageUrls.has(imageUrl)) continue;
 
       const tweetText = buildDirectTweetFromArticle(a);
       if (!tweetText) continue;
+
       const h = hashText(tweetText);
 
-      if (hasTweetedHash(h)) {
-        markTweeted({ url: a.url, hash: h });
+      if (await hasTweetedHash(h)) {
+        await markTweeted({
+          url: a.url,
+          hash: h,
+          slot: SLOT,
+          status: "duplicate",
+          title: a.title,
+          source: a?.source?.name,
+          imageUrl: imageUrl || null,
+          text: tweetText,
+          postedAt: Date.now(),
+        });
         continue;
       }
 
@@ -122,6 +138,7 @@ async function main() {
       if (!PREVIEW_ONLY || PREVIEW_CHECK_IMAGE) {
         try {
           const { buffer, mimeType } = await downloadImageBuffer(imageUrl);
+
           if (!mimeType) {
             console.log("Skipped: unsupported image type:", imageUrl);
             continue;
@@ -132,7 +149,7 @@ async function main() {
           } else {
             console.log(
               "Preview: image looks downloadable. mimeType:",
-              mimeType
+              mimeType,
             );
           }
         } catch (imgErr) {
@@ -155,7 +172,19 @@ async function main() {
           console.log(`Length: ${(tweetText || "").length} chars`);
           console.log(tweetText);
           console.log();
-          markTweeted({ url: a.url, hash: h });
+
+          await markTweeted({
+            url: a.url,
+            hash: h,
+            slot: SLOT,
+            status: "posted", 
+            title: a.title,
+            source: a?.source?.name,
+            imageUrl: imageUrl || null,
+            text: tweetText,
+            postedAt: Date.now(),
+          });
+
           console.log("Preview done.");
           return;
         }
@@ -168,7 +197,20 @@ async function main() {
         const res = await postTweet(tweetText, [mediaId]);
         console.log("Tweet posted. ID:", res?.data?.id);
 
-        markTweeted({ url: a.url, hash: h });
+        await markTweeted({
+          url: a.url,
+          hash: h,
+          tweetId: res?.data?.id,
+          slot: SLOT,
+          status: "posted",
+          title: a.title,
+          source: a?.source?.name,
+          imageUrl: imageUrl || null,
+          text: tweetText,
+          mediaIds: [mediaId],
+          postedAt: Date.now(),
+        });
+
         console.log("Done.");
         return;
       } catch (postErr) {
@@ -177,6 +219,7 @@ async function main() {
             postErr?.rateLimit?.day?.reset ??
             postErr?.rateLimit?.userDay?.reset ??
             null;
+
           let untilMs;
           if (resetSec) {
             untilMs = Number(resetSec) * 1000;
@@ -188,12 +231,12 @@ async function main() {
             untilMs = Date.UTC(utcY, utcM, utcD + 1, 0, 10, 0);
           }
 
-          setRateLimitedUntil(untilMs);
+          await setRateLimitedUntil(untilMs);
 
           console.log(
             `Stopped: rate limit reached. Locking bot until ${new Date(
-              untilMs
-            ).toISOString()}`
+              untilMs,
+            ).toISOString()}`,
           );
           logError(postErr);
           return;
@@ -201,7 +244,26 @@ async function main() {
 
         if (isXDuplicate(postErr)) {
           console.log("Skipped: duplicate content blocked by X.");
-          markTweeted({ url: a.url, hash: h });
+
+          await markTweeted({
+            url: a.url,
+            hash: h,
+            slot: SLOT,
+            status: "duplicate",
+            title: a.title,
+            source: a?.source?.name,
+            imageUrl: imageUrl || null,
+            text: tweetText,
+            error: {
+              message: postErr?.message,
+              code: postErr?.code,
+              status: String(getXErrorStatus(postErr) || ""),
+              detail: postErr?.data?.detail,
+              raw: postErr?.data || null,
+            },
+            postedAt: Date.now(),
+          });
+
           logError(postErr);
           continue;
         }

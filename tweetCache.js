@@ -1,93 +1,100 @@
-const fs = require("fs");
-const path = require("path");
+const { connectDb } = require("./db");
+const TweetLog = require("./models/TweetLog");
+const BotState = require("./models/BotState");
 
-const CACHE_PATH =
-  process.env.TWEET_CACHE_PATH || path.join(__dirname, ".tweet-cache.json");
-
-let state = {
-  tweetedUrls: {},
-  tweetedHashes: {},
-  rateLimitedUntil: null,
-};
-
-let loaded = false;
-
-function safeReadJson(filePath) {
-  try {
-    if (!fs.existsSync(filePath)) return null;
-    const raw = fs.readFileSync(filePath, "utf8");
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
+async function ensureDb() {
+  await connectDb();
 }
 
-function safeWriteJson(filePath, obj) {
+async function hasTweetedUrl(url) {
+  if (!url) return false;
+  await ensureDb();
+  const exists = await TweetLog.exists({ url });
+  return !!exists;
+}
+
+async function hasTweetedHash(hash) {
+  if (!hash) return false;
+  await ensureDb();
+  const exists = await TweetLog.exists({ hash });
+  return !!exists;
+}
+
+async function markTweeted(payload) {
+  await ensureDb();
+  const {
+    url,
+    hash,
+    tweetId,
+    slot,
+    status = "posted",
+    title,
+    source,
+    imageUrl,
+    text,
+    mediaIds,
+    error,
+    postedAt,
+  } = payload || {};
+
+  const doc = {
+    url: url || undefined,
+    hash: hash || undefined,
+    tweetId,
+    slot,
+    status,
+    title,
+    source,
+    imageUrl,
+    text,
+    mediaIds: Array.isArray(mediaIds) ? mediaIds : [],
+    error: error || undefined,
+    postedAt: postedAt ? new Date(postedAt) : new Date(),
+  };
+
   try {
-    fs.writeFileSync(filePath, JSON.stringify(obj, null, 2), "utf8");
+    if (url) {
+      await TweetLog.updateOne({ url }, { $set: doc }, { upsert: true });
+      return;
+    }
+    if (hash) {
+      await TweetLog.updateOne({ hash }, { $set: doc }, { upsert: true });
+      return;
+    }
+    await TweetLog.create(doc);
   } catch (e) {
-    console.error("[tweetCache] write failed:", e?.message || e);
+    if (e?.code === 11000) return;
+    throw e;
   }
 }
 
-function loadCache() {
-  if (loaded) return state;
-  const fromDisk = safeReadJson(CACHE_PATH);
-  if (fromDisk && typeof fromDisk === "object") {
-    state = {
-      tweetedUrls: fromDisk.tweetedUrls || {},
-      tweetedHashes: fromDisk.tweetedHashes || {},
-      rateLimitedUntil: fromDisk.rateLimitedUntil ?? null,
-    };
-  }
-  loaded = true;
-  return state;
-}
-
-function saveCache() {
-  if (!loaded) loadCache();
-  safeWriteJson(CACHE_PATH, state);
-}
-
-function hasTweetedUrl(url) {
-  loadCache();
-  return !!state.tweetedUrls[url];
-}
-
-function hasTweetedHash(hash) {
-  loadCache();
-  return !!state.tweetedHashes[hash];
-}
-
-function markTweeted({ url, hash }) {
-  loadCache();
-  const ts = Date.now();
-  if (url) state.tweetedUrls[url] = ts;
-  if (hash) state.tweetedHashes[hash] = ts;
-  saveCache();
-}
-
-function getRateLimitedUntil() {
-  loadCache();
-  const v = state.rateLimitedUntil;
+async function getRateLimitedUntil() {
+  await ensureDb();
+  const row = await BotState.findOne({ key: "rateLimitedUntil" }).lean();
+  const v = row?.num;
   return typeof v === "number" ? v : null;
 }
 
-function setRateLimitedUntil(untilMs) {
-  loadCache();
-  state.rateLimitedUntil = Number(untilMs) || null;
-  saveCache();
+async function setRateLimitedUntil(untilMs) {
+  await ensureDb();
+  const n = Number(untilMs);
+  await BotState.updateOne(
+    { key: "rateLimitedUntil" },
+    { $set: { num: Number.isFinite(n) ? n : null, updatedAt: new Date() } },
+    { upsert: true },
+  );
 }
 
-function clearRateLimitedUntil() {
-  loadCache();
-  state.rateLimitedUntil = null;
-  saveCache();
+async function clearRateLimitedUntil() {
+  await ensureDb();
+  await BotState.updateOne(
+    { key: "rateLimitedUntil" },
+    { $set: { num: null, updatedAt: new Date() } },
+    { upsert: true },
+  );
 }
 
 module.exports = {
-  loadCache,
   hasTweetedUrl,
   hasTweetedHash,
   markTweeted,
