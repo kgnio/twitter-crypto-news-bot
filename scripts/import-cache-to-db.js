@@ -3,9 +3,9 @@ require("dotenv").config();
 const fs = require("fs");
 const path = require("path");
 
-const { connectDb } = require("../db");
-const TweetLog = require("../models/TweetLog");
-const BotState = require("../models/BotState");
+const { connectDb } = require("../../db");
+const TweetLog = require("../src/models/TweetLog");
+const BotState = require("../src/models/BotState");
 
 const CACHE_PATH =
   process.env.TWEET_CACHE_PATH ||
@@ -26,7 +26,7 @@ async function upsertInsertOnly(doc, filter) {
     await TweetLog.updateOne(filter, { $setOnInsert: doc }, { upsert: true });
     return { ok: true };
   } catch (e) {
-    if (e?.code === 11000) return { ok: true, dup: true }; 
+    if (e?.code === 11000) return { ok: true, dup: true };
     return { ok: false, err: e };
   }
 }
@@ -87,12 +87,14 @@ async function main() {
     }
   }
   const rateLimitedUntil =
-    rateLimitedUntilRaw && rateLimitedUntilRaw > Date.now() ? rateLimitedUntilRaw : null;
+    rateLimitedUntilRaw && rateLimitedUntilRaw > Date.now()
+      ? rateLimitedUntilRaw
+      : null;
 
   await BotState.updateOne(
     { key: "rateLimitedUntil" },
     { $set: { num: rateLimitedUntil, updatedAt: new Date() } },
-    { upsert: true }
+    { upsert: true },
   );
 
   console.log("[import] done.");

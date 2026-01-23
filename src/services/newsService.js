@@ -1,5 +1,5 @@
 const axios = require("axios");
-const { normalizeWs, buildFallbackSearchHints } = require("./utils");
+const { normalizeWs, buildFallbackSearchHints } = require("../utils/utils");
 const {
   NEWS_DOMAINS_ALLOW,
   NEGATIVE_HOST_HINTS,
@@ -12,7 +12,7 @@ const {
   SLOT_PRIORITY_KEYS,
   PRIORITY_RULES,
   SOFT_PENALTIES,
-} = require("./newsRules");
+} = require("../rules/newsRules");
 
 const MAX_TITLE_LEN = Number(process.env.MAX_TITLE_LEN || 250);
 const MAX_DESC_LEN = Number(process.env.MAX_DESC_LEN || 250);
@@ -123,7 +123,7 @@ function isLikelySpam(article) {
 
   const positiveHits = POSITIVE_TEXT_HINTS.reduce(
     (n, k) => n + (title.includes(k) || desc.includes(k) ? 1 : 0),
-    0
+    0,
   );
 
   if (positiveHits === 0) return true;
@@ -252,7 +252,7 @@ async function fetchCryptoNews(limit = 5, opts = {}) {
 
   const pageSize = Math.max(
     MIN_POOL_SIZE,
-    Math.min(MAX_POOL_SIZE, limit * DEFAULT_POOL_MULT)
+    Math.min(MAX_POOL_SIZE, limit * DEFAULT_POOL_MULT),
   );
 
   const variants = buildFallbackSearchHints();

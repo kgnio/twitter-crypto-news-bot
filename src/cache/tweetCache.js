@@ -1,6 +1,6 @@
-const { connectDb } = require("./db");
-const TweetLog = require("./models/TweetLog");
-const BotState = require("./models/BotState");
+const { connectDb } = require("../db/db");
+const TweetLog = require("../models/TweetLog");
+const BotState = require("../models/BotState");
 
 async function ensureDb() {
   await connectDb();

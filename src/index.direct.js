@@ -1,9 +1,9 @@
 require("dotenv").config();
 const crypto = require("crypto");
-const { fetchCryptoNews } = require("./newsService");
-const { buildDirectTweetFromArticle } = require("./utils");
-const { postTweet, uploadImage } = require("./twitterClient");
-const { downloadImageBuffer } = require("./mediaService");
+const { fetchCryptoNews } = require("../src/services/newsService");
+const { buildDirectTweetFromArticle } = require("../src/utils/utils");
+const { postTweet, uploadImage } = require("../src/services/twitterClient");
+const { downloadImageBuffer } = require("../src/services/mediaService");
 const {
   hasTweetedUrl,
   hasTweetedHash,
@@ -11,7 +11,7 @@ const {
   getRateLimitedUntil,
   setRateLimitedUntil,
   clearRateLimitedUntil,
-} = require("./tweetCache");
+} = require("../src/cache/tweetCache");
 
 const PREVIEW_ONLY =
   process.argv.includes("--dry-run") ||
@@ -177,7 +177,7 @@ async function main() {
             url: a.url,
             hash: h,
             slot: SLOT,
-            status: "posted", 
+            status: "posted",
             title: a.title,
             source: a?.source?.name,
             imageUrl: imageUrl || null,
