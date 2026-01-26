@@ -3,7 +3,7 @@ const cron = require("node-cron");
 const { spawn } = require("child_process");
 
 function runSlot(slot) {
-  const child = spawn(process.execPath, ["index.direct.js", `--slot=${slot}`], {
+  const child = spawn(process.execPath, ["src/index.direct.js", `--slot=${slot}`], {
     stdio: "inherit",
     env: { ...process.env },
   });
