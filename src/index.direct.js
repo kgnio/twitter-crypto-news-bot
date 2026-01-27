@@ -1,5 +1,6 @@
 require("dotenv").config();
 const crypto = require("crypto");
+const mongoose = require("mongoose");
 const { fetchCryptoNews } = require("../src/services/newsService");
 const { buildDirectTweetFromArticle } = require("../src/utils/utils");
 const { postTweet, uploadImage } = require("../src/services/twitterClient");
@@ -281,4 +282,15 @@ async function main() {
   }
 }
 
-main();
+main()
+  .catch((err) => {
+    logError(err);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    try {
+      if (mongoose.connection?.readyState === 1) {
+        await mongoose.disconnect();
+      }
+    } catch {}
+  });
