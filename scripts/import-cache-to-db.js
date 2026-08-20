@@ -3,13 +3,14 @@ require("dotenv").config();
 const fs = require("fs");
 const path = require("path");
 
-const { connectDb } = require("../../db");
+const mongoose = require("mongoose");
+const { connectDb } = require("../src/db/db");
 const TweetLog = require("../src/models/TweetLog");
 const BotState = require("../src/models/BotState");
 
 const CACHE_PATH =
   process.env.TWEET_CACHE_PATH ||
-  path.join(__dirname, "..", ".tweet-cache.json");
+  path.join(__dirname, "..", "data", ".tweet-cache.json");
 
 function readJson(p) {
   const raw = fs.readFileSync(p, "utf8");
@@ -106,7 +107,15 @@ async function main() {
   process.exitCode = errors ? 1 : 0;
 }
 
-main().catch((e) => {
-  console.error("[import] fatal:", e?.message || e);
-  process.exitCode = 1;
-});
+main()
+  .catch((e) => {
+    console.error("[import] fatal:", e?.message || e);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    try {
+      if (mongoose.connection?.readyState === 1) {
+        await mongoose.disconnect();
+      }
+    } catch {}
+  });
